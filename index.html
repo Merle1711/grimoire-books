@@ -1,0 +1,2517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Athenaeum — Find Your Next Book</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Crimson+Text:ital,wght@0,400;0,600;1,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* ================================================================
+   THE ATHENAEUM — STYLES
+   Token system:
+   Color   --ink (#0d0b14 void), --panel (#17131f), --panel-2 (#1f1929),
+           --parchment (#e8d9c0 text), --parchment-dim (#a89a82),
+           --gold (#c9a876 accent), --violet (#6b4c8a accent),
+           --ember (#8b3a3a rating/premium-adjacent)
+   Type    Display: Cormorant Garamond (italic for flourish)
+           Body: Crimson Text (reading comfort)
+           UI/Utility: Inter (chrome, buttons, labels)
+   ================================================================ */
+
+:root {
+  --ink: #0d0b14;
+  --ink-2: #100d18;
+  --panel: #17131f;
+  --panel-2: #1f1929;
+  --panel-3: #261f33;
+  --hairline: #322a3f;
+  --parchment: #e8d9c0;
+  --parchment-dim: #a89a82;
+  --gold: #c9a876;
+  --gold-bright: #e0c285;
+  --violet: #8a6bb0;
+  --violet-dim: #6b4c8a;
+  --ember: #a3534f;
+  --ember-bright: #c97268;
+  --shadow: rgba(0,0,0,0.55);
+  --font-display: 'Cormorant Garamond', serif;
+  --font-body: 'Crimson Text', serif;
+  --font-ui: 'Inter', sans-serif;
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--ink);
+  color: var(--parchment);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; margin: 0; color: var(--parchment); letter-spacing: 0.01em; }
+a { color: inherit; }
+button { font-family: var(--font-ui); cursor: pointer; }
+::selection { background: var(--violet-dim); color: var(--parchment); }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  * { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+}
+
+/* ============ AMBIENT SCENE BACKDROP ============ */
+.scene-layer {
+  position: fixed; inset: 0; z-index: 0;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% -10%, #1f1733 0%, var(--ink) 55%, #06050a 100%);
+  transition: opacity 1.1s ease;
+}
+.scene-base { position: absolute; inset: 0; }
+.scene-svg { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.6s ease, filter 1.6s ease; filter: saturate(0.9); will-change: transform; }
+.scene-svg.is-active { opacity: 0.82; filter: saturate(1.05); }
+.scene-svg.is-idle { opacity: 0.4; filter: saturate(0.7) brightness(0.85); }
+
+/* idle / default scene shown on non-detail pages: quiet starfield + light shafts */
+.scene-idle-layer {
+  position: absolute; inset: 0; opacity: 1; transition: opacity 1.4s ease;
+}
+.scene-idle-layer.is-hidden { opacity: 0; }
+
+.scene-lightshafts {
+  position: absolute; inset: -10% -10%; pointer-events: none;
+  background:
+    linear-gradient(105deg, transparent 30%, rgba(201,168,118,0.05) 42%, transparent 54%),
+    linear-gradient(72deg, transparent 55%, rgba(138,107,176,0.06) 68%, transparent 80%);
+  animation: shaftDrift 22s ease-in-out infinite alternate;
+  mix-blend-mode: screen;
+}
+@keyframes shaftDrift { 0% { transform: translateX(-2%) rotate(0deg); } 100% { transform: translateX(2%) rotate(0.6deg); } }
+
+.scene-colorwash {
+  position: absolute; inset: 0; mix-blend-mode: color; opacity: 0.5; transition: background 1.6s ease;
+}
+
+.scene-vignette {
+  position: absolute; inset: 0;
+  background: radial-gradient(ellipse at 50% 30%, transparent 0%, rgba(6,5,10,0.3) 50%, rgba(6,5,10,0.94) 100%);
+}
+.scene-grain {
+  position: absolute; inset: 0; opacity: 0.06; mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* scene motion classes (used inside injected SVG) */
+.parallax-slow { animation: driftX 50s ease-in-out infinite alternate; }
+.parallax-mid { animation: driftX 30s ease-in-out infinite alternate; }
+.parallax-fast { animation: driftX 16s ease-in-out infinite alternate; }
+.depth-blur-soft { filter: blur(1.2px); }
+.depth-blur-far { filter: blur(2.4px); opacity: 0.85; }
+.sway { transform-origin: bottom center; animation: sway 7s ease-in-out infinite; }
+.rotate-slow { animation: spin 40s linear infinite; transform-box: fill-box; transform-origin: center; }
+.twinkle { animation: twinkle 3s ease-in-out infinite; }
+.flicker { animation: flicker 2.4s ease-in-out infinite; }
+.drift { animation: driftX 18s ease-in-out infinite alternate; }
+.shimmer { animation: shimmerMove 6s ease-in-out infinite alternate; }
+.bob { animation: bobY 5s ease-in-out infinite; }
+.ember { animation: emberRise 4s ease-in infinite; }
+.raindrop { animation: rainFall 0.9s linear infinite; }
+.snowflake-fall { animation: snowFall 8s linear infinite; }
+.firefly { animation: none; }
+.signal-pulse circle { animation: pulseOut 2.4s ease-out infinite; }
+.fly-dragon-1 { animation: flyAcross 22s linear infinite; }
+.fly-dragon-2 { animation: flyAcross 28s linear infinite reverse; opacity: 0.7; }
+.kite-fly { animation: kiteDrift 9s ease-in-out infinite; transform-origin: center; }
+.drift-ship { animation: shipDrift 35s linear infinite; }
+.moon-sweep { animation: moonSweep 70s linear infinite; }
+.cloud-drift-1 { animation: cloudDrift 60s linear infinite; }
+.cloud-drift-2 { animation: cloudDrift 90s linear infinite reverse; }
+.glow-pulse { animation: glowPulse 5s ease-in-out infinite; }
+.lens-flare { animation: flareSpin 30s linear infinite; transform-box: fill-box; transform-origin: center; }
+
+@keyframes driftX { from { transform: translateX(0); } to { transform: translateX(-2.5%); } }
+@keyframes sway { 0%,100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@keyframes twinkle { 0%,100% { opacity: 0.25; } 50% { opacity: 1; } }
+@keyframes flicker { 0%,100% { opacity: 0.35; } 45% { opacity: 0.9; } 55% { opacity: 0.5; } }
+@keyframes shimmerMove { from { opacity: 0.06; } to { opacity: 0.16; } }
+@keyframes bobY { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes emberRise { 0% { transform: translateY(0) scale(1); opacity: 0.8; } 100% { transform: translateY(-260px) scale(0.3); opacity: 0; } }
+@keyframes rainFall { from { transform: translateY(0); } to { transform: translateY(900px); } }
+@keyframes snowFall { from { transform: translateY(0) translateX(0); } to { transform: translateY(900px) translateX(20px); } }
+@keyframes pulseOut { 0% { r: 6; opacity: 0.9; } 100% { r: 90; opacity: 0; } }
+@keyframes flyAcross { 0% { transform: translate(-200px, 220px) scale(0.8); } 50% { transform: translate(900px, 120px) scale(1.1); } 100% { transform: translate(1900px, 260px) scale(0.8); } }
+@keyframes kiteDrift { 0%,100% { transform: translate(1100px,180px) rotate(-4deg); } 50% { transform: translate(1180px,140px) rotate(4deg); } }
+@keyframes shipDrift { from { transform: translate(-100px,700px); } to { transform: translate(1700px,680px); } }
+@keyframes moonSweep { from { transform: translateX(-5%); } to { transform: translateX(5%); } }
+@keyframes cloudDrift { from { transform: translateX(-8%); } to { transform: translateX(8%); } }
+@keyframes glowPulse { 0%,100% { opacity: 0.5; } 50% { opacity: 0.95; } }
+@keyframes flareSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+/* ============ NAV ============ */
+.nav { position: sticky; top: 0; z-index: 50; backdrop-filter: blur(14px); background: rgba(13,11,20,0.72); border-bottom: 1px solid var(--hairline); }
+.nav-inner { max-width: 1280px; margin: 0 auto; display: flex; align-items: center; justify-content: space-between; padding: 14px 28px; }
+.brand { display: flex; align-items: center; gap: 10px; background: none; border: none; color: var(--gold-bright); font-family: var(--font-display); font-size: 1.3rem; font-weight: 600; letter-spacing: 0.02em; }
+.nav-links { display: flex; align-items: center; gap: 4px; }
+.nav-link { background: none; border: none; color: var(--parchment-dim); font-size: 0.92rem; font-weight: 500; padding: 9px 14px; border-radius: 8px; transition: color 0.2s, background 0.2s; }
+.nav-link:hover { color: var(--parchment); background: var(--panel-2); }
+.nav-link.active { color: var(--gold-bright); }
+.nav-premium { color: var(--gold); display: flex; align-items: center; gap: 5px; }
+.nav-premium .spark { color: var(--gold-bright); }
+.nav-burger { display: none; background: none; border: none; color: var(--parchment); font-size: 1.4rem; }
+.nav-mobile { display: none; flex-direction: column; background: var(--panel); border-bottom: 1px solid var(--hairline); padding: 8px; position: sticky; top: 58px; z-index: 49; }
+.nav-mobile.open { display: flex; }
+.nav-mobile .nav-link { text-align: left; width: 100%; }
+
+@media (max-width: 880px) {
+  .nav-links { display: none; }
+  .nav-burger { display: block; }
+}
+
+/* ============ LAYOUT / VIEWS ============ */
+main#app { position: relative; z-index: 1; max-width: 1280px; margin: 0 auto; padding: 0 28px 90px; }
+.view[hidden] { display: none; }
+.section { padding: 70px 0 10px; }
+.section-title { font-size: 1.7rem; margin-bottom: 26px; display: flex; align-items: baseline; gap: 12px; }
+.section-title .num { font-family: var(--font-ui); font-size: 0.75rem; color: var(--violet); letter-spacing: 0.15em; border: 1px solid var(--hairline); padding: 3px 7px; border-radius: 5px; }
+
+.eyebrow { font-family: var(--font-ui); font-size: 0.78rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--violet); margin: 0 0 14px; }
+.eyebrow-gold { color: var(--gold); }
+
+/* ============ HERO ============ */
+.hero { position: relative; padding: 110px 0 60px; max-width: 760px; }
+.hero-glow { position: absolute; top: -60px; left: -120px; width: 480px; height: 480px; background: radial-gradient(circle, rgba(138,107,176,0.22), transparent 70%); filter: blur(10px); z-index: -1; }
+.hero-title { font-size: clamp(2.4rem, 5vw, 3.6rem); line-height: 1.12; }
+.hero-title em { font-style: italic; color: var(--gold-bright); font-weight: 500; }
+.hero-sub { font-size: 1.1rem; color: var(--parchment-dim); max-width: 560px; margin: 22px 0 32px; }
+.hero-actions { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 50px; }
+.hero-stats { display: flex; gap: 42px; flex-wrap: wrap; }
+.hero-stats div { display: flex; flex-direction: column; }
+.hero-stats strong { font-family: var(--font-display); font-size: 1.9rem; color: var(--gold-bright); }
+.hero-stats span { font-size: 0.82rem; color: var(--parchment-dim); font-family: var(--font-ui); max-width: 140px; }
+
+/* ============ BUTTONS ============ */
+.btn { font-family: var(--font-ui); font-weight: 600; font-size: 0.92rem; padding: 13px 24px; border-radius: 9px; border: 1px solid transparent; transition: transform 0.15s, box-shadow 0.2s, background 0.2s, border-color 0.2s; }
+.btn:hover { transform: translateY(-1px); }
+.btn-primary { background: linear-gradient(160deg, var(--violet), var(--violet-dim)); color: #fff; box-shadow: 0 6px 24px rgba(107,76,138,0.35); }
+.btn-primary:hover { box-shadow: 0 8px 28px rgba(107,76,138,0.5); }
+.btn-ghost { background: transparent; color: var(--parchment); border-color: var(--hairline); }
+.btn-ghost:hover { border-color: var(--gold); color: var(--gold-bright); }
+.btn-gold { background: linear-gradient(160deg, var(--gold-bright), var(--gold)); color: #2a1f0c; box-shadow: 0 6px 24px rgba(201,168,118,0.3); }
+.btn-gold:hover { box-shadow: 0 8px 28px rgba(201,168,118,0.45); }
+.btn-wide { width: 100%; text-align: center; display: block; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ============ PATH CARDS (home) ============ */
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+.path-card { background: var(--panel); border: 1px solid var(--hairline); border-radius: 16px; padding: 28px; text-align: left; color: var(--parchment); display: flex; flex-direction: column; gap: 8px; transition: border-color 0.25s, transform 0.25s, background 0.25s; }
+.path-card:hover { border-color: var(--violet); transform: translateY(-3px); background: var(--panel-2); }
+.path-icon { font-size: 1.8rem; margin-bottom: 6px; }
+.path-card h3 { font-size: 1.3rem; }
+.path-card p { color: var(--parchment-dim); font-size: 0.95rem; margin: 0; }
+.path-go { font-family: var(--font-ui); font-size: 0.82rem; color: var(--gold); margin-top: 8px; }
+
+@media (max-width: 880px) { .grid-3 { grid-template-columns: 1fr; } }
+
+/* ============ RAIL (horizontal scroll) ============ */
+.rail { display: flex; gap: 18px; overflow-x: auto; padding-bottom: 14px; scrollbar-width: thin; }
+.rail::-webkit-scrollbar { height: 6px; }
+.rail::-webkit-scrollbar-thumb { background: var(--hairline); border-radius: 3px; }
+
+/* ============ PREMIUM TEASER STRIP ============ */
+.premium-teaser { margin-top: 50px; border: 1px solid var(--hairline); border-radius: 18px; padding: 40px; background: linear-gradient(120deg, rgba(201,168,118,0.07), rgba(138,107,176,0.06)); display: flex; align-items: center; justify-content: space-between; gap: 24px; flex-wrap: wrap; text-align: left; }
+.premium-teaser h2 { font-size: 1.6rem; max-width: 480px; }
+.premium-teaser-text p.hero-sub { margin: 10px 0 0; }
+
+/* ============ BOOK CARD ============ */
+.book-card { position: relative; flex: 0 0 200px; width: 200px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 14px; overflow: hidden; text-align: left; color: var(--parchment); display: flex; flex-direction: column; transition: transform 0.25s, box-shadow 0.25s, border-color 0.25s; }
+.book-card:hover { transform: translateY(-5px); border-color: var(--gold); box-shadow: 0 16px 36px var(--shadow); }
+.book-cover { height: 260px; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+.book-cover-icon { font-size: 2.6rem; opacity: 0.85; filter: drop-shadow(0 4px 10px rgba(0,0,0,0.5)); transition: opacity 0.4s; }
+.book-cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 50%, rgba(0,0,0,0.45) 100%); z-index: 2; }
+.book-cover.has-real-cover .book-cover-icon { opacity: 0; }
+.real-cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.5s ease; z-index: 1; }
+.real-cover-img.loaded { opacity: 1; }
+.book-card-body { padding: 13px 14px 15px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.book-card-title { font-family: var(--font-display); font-size: 1.05rem; line-height: 1.25; }
+.book-card-author { font-size: 0.82rem; color: var(--parchment-dim); font-family: var(--font-ui); }
+.book-card-meta { display: flex; align-items: center; gap: 6px; margin-top: auto; font-size: 0.78rem; color: var(--gold); font-family: var(--font-ui); }
+.book-card-tag { font-size: 0.7rem; background: var(--panel-3); color: var(--violet); padding: 2px 7px; border-radius: 5px; font-family: var(--font-ui); display: inline-block; margin-top: 4px; }
+.book-card-rating-badge { position: absolute; top: 9px; right: 9px; background: rgba(13,11,20,0.7); border: 1px solid var(--hairline); border-radius: 8px; padding: 3px 7px; font-size: 0.72rem; font-family: var(--font-ui); color: var(--gold-bright); backdrop-filter: blur(4px); z-index: 2; }
+
+/* ============ GRID CARDS (results/catalog/shelf) ============ */
+.grid-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 22px; padding: 10px 0 30px; }
+.grid-cards .book-card { width: 100%; flex: none; }
+
+/* ============ RESULTS / CATALOG HEAD ============ */
+.results-head { padding: 60px 0 20px; max-width: 760px; }
+.results-head h1 { font-size: 2.4rem; margin: 6px 0 10px; }
+.results-actions { display: flex; gap: 12px; margin-top: 22px; flex-wrap: wrap; }
+.catalog-filters { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+.filter-chip { font-family: var(--font-ui); font-size: 0.82rem; padding: 7px 14px; border-radius: 20px; border: 1px solid var(--hairline); background: var(--panel); color: var(--parchment-dim); }
+.filter-chip.active { border-color: var(--gold); color: var(--gold-bright); background: var(--panel-2); }
+.catalog-end { text-align: center; padding: 20px 0 60px; }
+
+/* ============ QUIZ ============ */
+.quiz-wrap { max-width: 640px; margin: 70px auto 0; }
+.quiz-progress { height: 5px; background: var(--panel-2); border-radius: 4px; overflow: hidden; margin-bottom: 36px; }
+.quiz-progress-bar { height: 100%; background: linear-gradient(90deg, var(--violet-dim), var(--gold)); transition: width 0.4s ease; width: 25%; }
+.quiz-step h2 { font-size: 1.7rem; margin-bottom: 6px; }
+.quiz-hint { color: var(--parchment-dim); font-size: 0.92rem; margin: 0 0 20px; }
+.tag-input { display: flex; flex-wrap: wrap; gap: 8px; border: 1px solid var(--hairline); border-radius: 12px; padding: 12px; background: var(--panel); min-height: 56px; }
+.tag-input input { flex: 1; min-width: 160px; background: none; border: none; color: var(--parchment); font-family: var(--font-body); font-size: 1rem; padding: 6px; }
+.tag-input input:focus { outline: none; }
+.tag-pill { display: flex; align-items: center; gap: 6px; background: var(--panel-3); color: var(--gold-bright); padding: 6px 10px; border-radius: 20px; font-family: var(--font-ui); font-size: 0.85rem; }
+.tag-pill button { background: none; border: none; color: var(--parchment-dim); font-size: 0.9rem; line-height: 1; padding: 0; }
+.tag-pill button:hover { color: var(--ember-bright); }
+
+.chip-grid { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 24px; }
+.chip { font-family: var(--font-ui); font-size: 0.88rem; padding: 9px 16px; border-radius: 20px; border: 1px solid var(--hairline); background: var(--panel); color: var(--parchment-dim); transition: all 0.2s; }
+.chip:hover { border-color: var(--violet); color: var(--parchment); }
+.chip.selected { border-color: var(--gold); background: var(--panel-2); color: var(--gold-bright); }
+
+.field-group { margin-bottom: 22px; }
+.field-group label { display: block; font-family: var(--font-ui); font-size: 0.9rem; color: var(--parchment-dim); margin-bottom: 8px; }
+.field-group select { width: 100%; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--hairline); background: var(--panel); color: var(--parchment); font-family: var(--font-body); font-size: 1rem; }
+
+.quiz-nav { display: flex; justify-content: space-between; margin-top: 30px; gap: 12px; }
+
+/* ============ DETAIL VIEW ============ */
+.view-detail { padding-top: 30px; }
+.back-btn { background: none; border: none; color: var(--parchment-dim); font-family: var(--font-ui); font-size: 0.9rem; margin-bottom: 22px; padding: 8px 0; }
+.back-btn:hover { color: var(--gold-bright); }
+.detail-wrap { display: grid; grid-template-columns: 280px 1fr; gap: 44px; }
+@media (max-width: 880px) { .detail-wrap { grid-template-columns: 1fr; } }
+
+.detail-cover { height: 400px; border-radius: 16px; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; box-shadow: 0 20px 50px var(--shadow); }
+.detail-cover-icon { font-size: 4.5rem; transition: opacity 0.4s; }
+.detail-cover.has-real-cover .detail-cover-icon { opacity: 0; }
+.detail-cover::after { content:""; position:absolute; inset:0; background: linear-gradient(180deg, transparent 60%, rgba(0,0,0,0.5) 100%); z-index: 2; }
+
+.detail-title { font-size: 2.4rem; line-height: 1.1; margin-bottom: 6px; }
+.detail-author { font-family: var(--font-ui); color: var(--parchment-dim); font-size: 1.05rem; margin-bottom: 14px; }
+.detail-tags { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 22px; }
+.detail-tag { font-family: var(--font-ui); font-size: 0.78rem; padding: 5px 11px; border-radius: 14px; background: var(--panel-2); border: 1px solid var(--hairline); color: var(--violet); }
+.detail-synopsis { font-size: 1.08rem; color: var(--parchment); max-width: 680px; margin-bottom: 8px; }
+.detail-meta-row { display: flex; gap: 22px; font-family: var(--font-ui); font-size: 0.85rem; color: var(--parchment-dim); margin-bottom: 30px; flex-wrap: wrap; }
+.detail-meta-row strong { color: var(--gold-bright); }
+
+/* tabs within detail */
+.detail-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--hairline); margin-bottom: 26px; flex-wrap: wrap; }
+.detail-tab { background: none; border: none; color: var(--parchment-dim); font-family: var(--font-ui); font-size: 0.92rem; padding: 12px 18px; border-bottom: 2px solid transparent; }
+.detail-tab.active { color: var(--gold-bright); border-bottom-color: var(--gold); }
+.detail-tab .lock { font-size: 0.75rem; margin-left: 4px; }
+.detail-panel[hidden] { display: none; }
+
+/* playlist */
+.playlist-card { display: flex; gap: 16px; align-items: center; background: var(--panel); border: 1px solid var(--hairline); border-radius: 14px; padding: 16px; max-width: 460px; }
+.playlist-art { width: 84px; height: 84px; border-radius: 10px; flex-shrink: 0; background-size: cover; background-position: center; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; }
+.playlist-meta { flex: 1; }
+.playlist-meta .pl-label { font-family: var(--font-ui); font-size: 0.72rem; color: #1db954; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 3px; }
+.playlist-meta .pl-name { font-family: var(--font-display); font-size: 1.15rem; margin-bottom: 4px; }
+.playlist-meta .pl-sub { font-family: var(--font-ui); font-size: 0.8rem; color: var(--parchment-dim); }
+.spotify-btn { display: inline-flex; align-items: center; gap: 7px; background: #1db954; color: #06210f; font-family: var(--font-ui); font-weight: 700; font-size: 0.82rem; padding: 9px 16px; border-radius: 20px; border: none; margin-top: 12px; }
+
+/* fanart / premium grids */
+.fanart-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 16px; }
+.fanart-tile { aspect-ratio: 3/4; border-radius: 12px; overflow: hidden; position: relative; border: 1px solid var(--hairline); }
+.fanart-tile img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fanart-credit { position: absolute; bottom: 0; left: 0; right: 0; background: linear-gradient(transparent, rgba(0,0,0,0.8)); font-size: 0.72rem; padding: 16px 8px 6px; font-family: var(--font-ui); color: var(--parchment-dim); }
+
+.theory-card { background: var(--panel); border: 1px solid var(--hairline); border-radius: 14px; padding: 18px 20px; margin-bottom: 14px; }
+.theory-card h4 { font-family: var(--font-ui); font-size: 0.95rem; color: var(--gold-bright); margin-bottom: 6px; }
+.theory-card p { margin: 0; color: var(--parchment-dim); font-size: 0.95rem; }
+
+/* lock panel */
+.lock-panel { text-align: center; padding: 50px 24px; background: var(--panel); border: 1px dashed var(--hairline); border-radius: 16px; }
+.lock-panel .lock-icon { font-size: 2.2rem; margin-bottom: 10px; }
+.lock-panel h3 { margin-bottom: 8px; }
+.lock-panel p { color: var(--parchment-dim); max-width: 380px; margin: 0 auto 20px; }
+
+/* rating */
+.rating-box { background: var(--panel); border: 1px solid var(--hairline); border-radius: 16px; padding: 22px; max-width: 460px; }
+.rating-box h3 { font-size: 1.1rem; margin-bottom: 14px; }
+.shelf-status-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 18px; }
+.shelf-status-btn { font-family: var(--font-ui); font-size: 0.82rem; padding: 8px 13px; border-radius: 9px; border: 1px solid var(--hairline); background: var(--ink-2); color: var(--parchment-dim); }
+.shelf-status-btn.active { border-color: var(--violet); color: var(--violet); background: rgba(138,107,176,0.12); }
+.star-row { display: flex; gap: 4px; margin-bottom: 6px; }
+.star-btn { background: none; border: none; font-size: 1.7rem; color: var(--hairline); padding: 0; line-height: 1; }
+.star-btn.filled { color: var(--gold); }
+.rating-saved-msg { font-family: var(--font-ui); font-size: 0.8rem; color: var(--parchment-dim); }
+
+/* comments */
+.comments-section { margin-top: 14px; }
+.comment-form { display: flex; flex-direction: column; gap: 10px; margin-bottom: 26px; }
+.comment-form textarea { resize: vertical; min-height: 70px; background: var(--panel); border: 1px solid var(--hairline); border-radius: 10px; padding: 12px; color: var(--parchment); font-family: var(--font-body); font-size: 0.98rem; }
+.comment-form input[type=text] { background: var(--panel); border: 1px solid var(--hairline); border-radius: 10px; padding: 10px 12px; color: var(--parchment); font-family: var(--font-ui); font-size: 0.9rem; max-width: 240px; }
+.comment-item { border-top: 1px solid var(--hairline); padding: 16px 0; }
+.comment-head { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.comment-avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--violet-dim); display: flex; align-items: center; justify-content: center; font-family: var(--font-ui); font-size: 0.8rem; color: #fff; font-weight: 600; }
+.comment-name { font-family: var(--font-ui); font-size: 0.9rem; font-weight: 600; }
+.comment-time { font-family: var(--font-ui); font-size: 0.75rem; color: var(--parchment-dim); }
+.comment-text { color: var(--parchment); font-size: 0.97rem; margin: 0; }
+
+/* ============ SHELF ============ */
+.shelf-tabs { display: flex; gap: 8px; margin: 10px 0 26px; flex-wrap: wrap; }
+.shelf-tab { font-family: var(--font-ui); font-size: 0.88rem; padding: 9px 16px; border-radius: 20px; border: 1px solid var(--hairline); background: var(--panel); color: var(--parchment-dim); }
+.shelf-tab.active { border-color: var(--gold); color: var(--gold-bright); background: var(--panel-2); }
+.shelf-empty { color: var(--parchment-dim); padding: 30px 0; }
+
+/* ============ AI CHAT ============ */
+.ai-wrap { max-width: 740px; margin: 50px auto 0; display: flex; flex-direction: column; height: calc(100vh - 220px); min-height: 480px; }
+.ai-head { display: flex; align-items: center; gap: 16px; margin-bottom: 20px; }
+.ai-avatar { width: 54px; height: 54px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--hairline); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+.ai-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 16px; padding: 10px 4px 20px; }
+.ai-msg { max-width: 80%; padding: 13px 16px; border-radius: 14px; font-size: 0.98rem; line-height: 1.55; }
+.ai-msg.from-ai { background: var(--panel); border: 1px solid var(--hairline); align-self: flex-start; border-bottom-left-radius: 4px; }
+.ai-msg.from-user { background: var(--violet-dim); color: #fff; align-self: flex-end; border-bottom-right-radius: 4px; }
+.ai-msg .book-card { margin-top: 10px; }
+.ai-msg-books { display: flex; gap: 12px; overflow-x: auto; margin-top: 12px; padding-bottom: 4px; }
+.ai-suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.ai-chip { font-family: var(--font-ui); font-size: 0.82rem; padding: 7px 13px; border-radius: 16px; border: 1px solid var(--hairline); background: var(--panel); color: var(--parchment-dim); }
+.ai-chip:hover { border-color: var(--gold); color: var(--gold-bright); }
+.ai-input-row { display: flex; gap: 10px; }
+.ai-input-row input { flex: 1; background: var(--panel); border: 1px solid var(--hairline); border-radius: 12px; padding: 13px 16px; color: var(--parchment); font-family: var(--font-body); font-size: 1rem; }
+.ai-input-row input:focus { outline: none; border-color: var(--violet); }
+.ai-typing span { display: inline-block; width: 6px; height: 6px; background: var(--parchment-dim); border-radius: 50%; margin-right: 3px; animation: typingDot 1.2s infinite; }
+.ai-typing span:nth-child(2) { animation-delay: 0.2s; }
+.ai-typing span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingDot { 0%,80%,100% { opacity: 0.2; } 40% { opacity: 1; } }
+
+/* ============ PREMIUM PAGE ============ */
+.premium-page { max-width: 920px; margin: 60px auto 0; text-align: center; }
+.premium-page h1 { font-size: 2.6rem; margin: 8px 0 14px; }
+.premium-page .hero-sub { max-width: 560px; margin: 0 auto 40px; }
+.premium-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; text-align: left; margin-top: 30px; }
+@media (max-width: 760px) { .premium-grid { grid-template-columns: 1fr; } }
+.premium-col { background: var(--panel); border: 1px solid var(--hairline); border-radius: 18px; padding: 32px; }
+.premium-col-gold { background: linear-gradient(160deg, rgba(201,168,118,0.1), rgba(23,19,31,0.4)); border-color: var(--gold); position: relative; }
+.premium-badge { font-family: var(--font-display); font-size: 1.9rem; color: var(--gold-bright); margin-bottom: 14px; }
+.premium-badge span { font-family: var(--font-ui); font-size: 0.9rem; color: var(--parchment-dim); }
+.feature-list { list-style: none; padding: 0; margin: 0 0 26px; display: flex; flex-direction: column; gap: 12px; }
+.feature-list li { padding-left: 26px; position: relative; color: var(--parchment-dim); font-size: 0.97rem; }
+.feature-list li::before { content: "✓"; position: absolute; left: 0; color: var(--violet); }
+.feature-list-gold li::before { content: "✦"; color: var(--gold); }
+.feature-list-gold li { color: var(--parchment); }
+.premium-fine { text-align: center; font-size: 0.78rem; color: var(--parchment-dim); margin-top: 12px; }
+
+/* ============ MODAL ============ */
+.modal-overlay { position: fixed; inset: 0; background: rgba(8,6,12,0.78); backdrop-filter: blur(4px); z-index: 100; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.modal-overlay[hidden] { display: none; }
+.modal { background: var(--panel-2); border: 1px solid var(--gold); border-radius: 18px; padding: 36px 32px; max-width: 420px; text-align: center; position: relative; box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+.modal-close { position: absolute; top: 14px; right: 16px; background: none; border: none; color: var(--parchment-dim); font-size: 1.4rem; }
+.modal h2 { font-size: 1.5rem; margin: 8px 0 10px; }
+.modal p { color: var(--parchment-dim); margin: 0 0 20px; font-size: 0.95rem; }
+.modal .btn { margin-top: 8px; }
+
+/* ============ TOAST ============ */
+.toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--panel-3); border: 1px solid var(--gold); color: var(--parchment); padding: 12px 22px; border-radius: 30px; font-family: var(--font-ui); font-size: 0.88rem; opacity: 0; pointer-events: none; transition: opacity 0.3s, transform 0.3s; z-index: 200; box-shadow: 0 12px 30px rgba(0,0,0,0.5); }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* small util */
+@media (max-width: 540px) {
+  .detail-meta-row { gap: 12px; }
+  .quiz-nav { flex-wrap: wrap; }
+  .hero-stats { gap: 26px; }
+}
+
+</style>
+</head>
+<body>
+
+<!-- ================= AMBIENT BACKDROP (changes per book) ================= -->
+<div id="sceneLayer" class="scene-layer" aria-hidden="true">
+  <div class="scene-base"></div>
+  <div class="scene-idle-layer" id="sceneIdleLayer">
+    <svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;" id="idleSvg"></svg>
+  </div>
+  <div class="scene-lightshafts"></div>
+  <svg id="sceneSvg" class="scene-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"></svg>
+  <div class="scene-colorwash" id="sceneColorwash"></div>
+  <div class="scene-vignette"></div>
+  <div class="scene-grain"></div>
+</div>
+
+<!-- ================= NAVBAR ================= -->
+<header class="nav">
+  <div class="nav-inner">
+    <button class="brand" data-nav="home" aria-label="Go to homepage">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 4.5C4 3.67 4.67 3 5.5 3H12V21H5.5C4.67 21 4 20.33 4 19.5V4.5Z" stroke="currentColor" stroke-width="1.4"/><path d="M20 4.5C20 3.67 19.33 3 18.5 3H12V21H18.5C19.33 21 20 20.33 20 19.5V4.5Z" stroke="currentColor" stroke-width="1.4"/></svg>
+      <span>The Athenaeum</span>
+    </button>
+    <nav class="nav-links">
+      <button class="nav-link" data-nav="home">Home</button>
+      <button class="nav-link" data-nav="quiz">Find My Books</button>
+      <button class="nav-link" data-nav="catalog">Catalog</button>
+      <button class="nav-link" data-nav="ai">Ask the Archivist</button>
+      <button class="nav-link" data-nav="shelf">My Shelf</button>
+      <button class="nav-link nav-premium" data-nav="premium"><span class="spark">✦</span> Premium</button>
+    </nav>
+    <button class="nav-burger" id="burgerBtn" aria-label="Open menu">☰</button>
+  </div>
+</header>
+<div class="nav-mobile" id="navMobile">
+  <button class="nav-link" data-nav="home">Home</button>
+  <button class="nav-link" data-nav="quiz">Find My Books</button>
+  <button class="nav-link" data-nav="catalog">Catalog</button>
+  <button class="nav-link" data-nav="ai">Ask the Archivist</button>
+  <button class="nav-link" data-nav="shelf">My Shelf</button>
+  <button class="nav-link nav-premium" data-nav="premium">✦ Premium</button>
+</div>
+
+<main id="app">
+
+  <!-- ================= HOME ================= -->
+  <section class="view" id="view-home" data-view>
+    <section class="hero">
+      <div class="hero-glow"></div>
+      <p class="eyebrow">A reading room for the curious, the haunted, and the hopeful</p>
+      <h1 class="hero-title">Every book is a door.<br><em>We just help you find the handle.</em></h1>
+      <p class="hero-sub">Tell us what you've loved. We'll search every shelf on earth — translated fiction, century-old epics, last week's debut — and bring back the ones written for you.</p>
+      <div class="hero-actions">
+        <button class="btn btn-primary" data-nav="quiz">Build my recommendations</button>
+        <button class="btn btn-ghost" data-nav="catalog">Browse the catalog</button>
+      </div>
+      <div class="hero-stats">
+        <div><strong id="statBooks">—</strong><span>books cataloged, growing daily</span></div>
+        <div><strong id="statCountries">—</strong><span>countries of origin</span></div>
+        <div><strong>∞</strong><span>recommendations — we never run dry</span></div>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title"><span class="num">01</span> Three ways into the stacks</h2>
+      <div class="grid-3">
+        <button class="path-card" data-nav="quiz">
+          <div class="path-icon">📜</div>
+          <h3>Take the reading rite</h3>
+          <p>A short form about what you love. Get back a shelf built only for you.</p>
+          <span class="path-go">Begin the form →</span>
+        </button>
+        <button class="path-card" data-nav="ai">
+          <div class="path-icon">🕯️</div>
+          <h3>Ask the Archivist</h3>
+          <p>Describe a mood, a craving, a half-remembered plot. Our AI will talk it through with you.</p>
+          <span class="path-go">Open the chat →</span>
+        </button>
+        <button class="path-card" data-nav="catalog">
+          <div class="path-icon">🗺️</div>
+          <h3>Wander the catalog</h3>
+          <p>Endless shelves from every continent, sorted by genre, mood, and origin.</p>
+          <span class="path-go">Start wandering →</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="section">
+      <h2 class="section-title"><span class="num">02</span> From the shelves tonight</h2>
+      <div class="rail" id="homeRail"></div>
+    </section>
+
+    <section class="section premium-teaser" data-nav="premium" role="button" tabindex="0">
+      <div class="premium-teaser-text">
+        <p class="eyebrow eyebrow-gold">For the truly devoted reader</p>
+        <h2>Unlock fanart, fan theories, and a weekly letter from the stacks.</h2>
+        <p class="hero-sub">$6.99/month. Cancel whenever the spell wears off.</p>
+      </div>
+      <span class="btn btn-gold">See Premium →</span>
+    </section>
+  </section>
+
+  <!-- ================= QUIZ / FORM ================= -->
+  <section class="view" id="view-quiz" data-view hidden>
+    <div class="quiz-wrap">
+      <p class="eyebrow">Step <span id="quizStepNum">1</span> of 4</p>
+      <div class="quiz-progress"><div class="quiz-progress-bar" id="quizProgressBar"></div></div>
+
+      <form id="quizForm">
+        <div class="quiz-step" data-step="1">
+          <h2>Name a few books you've loved.</h2>
+          <p class="quiz-hint">Type a title and press Enter to add it. The more you give us, the sharper the match.</p>
+          <div class="tag-input" id="tagBooks">
+            <input type="text" placeholder="e.g. The Name of the Wind, Beloved, Norwegian Wood…" id="inputBooks">
+          </div>
+        </div>
+
+        <div class="quiz-step" data-step="2" hidden>
+          <h2>Which authors do you trust?</h2>
+          <p class="quiz-hint">Living, dead, prolific, or one-hit — all welcome.</p>
+          <div class="tag-input" id="tagAuthors">
+            <input type="text" placeholder="e.g. Ursula K. Le Guin, Haruki Murakami…" id="inputAuthors">
+          </div>
+        </div>
+
+        <div class="quiz-step" data-step="3" hidden>
+          <h2>Pick every genre that calls to you.</h2>
+          <div class="chip-grid" id="genreChips"></div>
+        </div>
+
+        <div class="quiz-step" data-step="4" hidden>
+          <h2>Last details.</h2>
+          <div class="field-group">
+            <label>What mood are you chasing right now?</label>
+            <div class="chip-grid" id="moodChips"></div>
+          </div>
+          <div class="field-group">
+            <label>Any region of the world you'd like us to favor?</label>
+            <select id="regionSelect">
+              <option value="any">Surprise me — anywhere on earth</option>
+            </select>
+          </div>
+          <div class="field-group">
+            <label>How long should it be?</label>
+            <div class="chip-grid" id="lengthChips"></div>
+          </div>
+        </div>
+
+        <div class="quiz-nav">
+          <button type="button" class="btn btn-ghost" id="quizBack" disabled>← Back</button>
+          <button type="button" class="btn btn-primary" id="quizNext">Continue →</button>
+          <button type="submit" class="btn btn-primary" id="quizSubmit" hidden>Reveal my recommendations ✦</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= RECOMMENDATIONS RESULT ================= -->
+  <section class="view" id="view-results" data-view hidden>
+    <div class="results-head">
+      <p class="eyebrow">Built from your answers</p>
+      <h1>Your shelf, drawn just now</h1>
+      <p class="hero-sub" id="resultsBlurb"></p>
+      <div class="results-actions">
+        <button class="btn btn-ghost" data-nav="quiz">Retake the rite</button>
+        <button class="btn btn-ghost" id="loadMoreBtn">Pull more books from the stacks ↻</button>
+      </div>
+    </div>
+    <div class="grid-cards" id="resultsGrid"></div>
+  </section>
+
+  <!-- ================= CATALOG (browse all) ================= -->
+  <section class="view" id="view-catalog" data-view hidden>
+    <div class="results-head">
+      <p class="eyebrow">The full archive</p>
+      <h1>Wander the catalog</h1>
+      <p class="hero-sub">Books are still being shelved as you read this. Filter by genre or origin, or just keep scrolling.</p>
+      <div class="catalog-filters" id="catalogFilters"></div>
+    </div>
+    <div class="grid-cards" id="catalogGrid"></div>
+    <div class="catalog-end">
+      <button class="btn btn-ghost" id="catalogMoreBtn">Bring up more books ↻</button>
+    </div>
+  </section>
+
+  <!-- ================= BOOK DETAIL ================= -->
+  <section class="view view-detail" id="view-detail" data-view hidden>
+    <button class="back-btn" id="detailBack">← Back to the shelf</button>
+    <div class="detail-wrap" id="detailContent"></div>
+  </section>
+
+  <!-- ================= MY SHELF ================= -->
+  <section class="view" id="view-shelf" data-view hidden>
+    <div class="results-head">
+      <p class="eyebrow">Your private collection</p>
+      <h1>My Shelf</h1>
+      <p class="hero-sub">Everything you've marked, rated, or finished, kept in one place.</p>
+    </div>
+    <div class="shelf-tabs">
+      <button class="shelf-tab active" data-shelf-tab="want">Want to Read</button>
+      <button class="shelf-tab" data-shelf-tab="reading">Currently Reading</button>
+      <button class="shelf-tab" data-shelf-tab="finished">Finished</button>
+      <button class="shelf-tab" data-shelf-tab="dnf">Did Not Finish</button>
+    </div>
+    <div class="grid-cards" id="shelfGrid"></div>
+    <p class="shelf-empty" id="shelfEmpty" hidden>Nothing here yet. Find a book and mark it — it'll show up on this shelf.</p>
+  </section>
+
+  <!-- ================= AI ARCHIVIST CHAT ================= -->
+  <section class="view" id="view-ai" data-view hidden>
+    <div class="ai-wrap">
+      <div class="ai-head">
+        <div class="ai-avatar">🕯️</div>
+        <div>
+          <h1>The Archivist</h1>
+          <p class="hero-sub">Tell it what you're in the mood for. It knows every shelf in this library.</p>
+        </div>
+      </div>
+      <div class="ai-log" id="aiLog"></div>
+      <div class="ai-suggestions" id="aiSuggestions"></div>
+      <form class="ai-input-row" id="aiForm">
+        <input type="text" id="aiInput" placeholder="Try: “something like Fourth Wing but with ships”" autocomplete="off">
+        <button type="submit" class="btn btn-primary">Send</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ================= PREMIUM ================= -->
+  <section class="view" id="view-premium" data-view hidden>
+    <div class="premium-page">
+      <p class="eyebrow eyebrow-gold">Membership</p>
+      <h1>The Athenaeum, unlocked.</h1>
+      <p class="hero-sub">Everything below is free forever. Premium adds the rest — the parts readers ask for most.</p>
+
+      <div class="premium-grid">
+        <div class="premium-col">
+          <h3>Free, always</h3>
+          <ul class="feature-list">
+            <li>Unlimited personalized recommendations</li>
+            <li>Full catalog access, every region and genre</li>
+            <li>Ratings, reviews, and comments</li>
+            <li>Ask the Archivist (AI chat)</li>
+            <li>Book-inspired playlists</li>
+            <li>Your shelf: want to read / reading / finished / DNF</li>
+          </ul>
+        </div>
+        <div class="premium-col premium-col-gold">
+          <div class="premium-badge">$6.99 <span>/ month</span></div>
+          <h3>Premium</h3>
+          <ul class="feature-list feature-list-gold">
+            <li>Fan art galleries for every book</li>
+            <li>Fan theories &amp; deep-dive discussion threads</li>
+            <li>Weekly tailored recommendation email</li>
+            <li>The Athenaeum Letter — monthly newsletter from our editors</li>
+            <li>Early access to newly shelved books</li>
+          </ul>
+          <button class="btn btn-gold btn-wide" id="premiumSubscribeBtn">Subscribe — $6.99/mo</button>
+          <p class="premium-fine">This is a demo — no payment is actually collected.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<!-- ================= TOAST ================= -->
+<div class="toast" id="toast"></div>
+
+<!-- ================= PREMIUM PAYWALL MODAL ================= -->
+<div class="modal-overlay" id="paywallModal" hidden>
+  <div class="modal">
+    <button class="modal-close" id="paywallClose">×</button>
+    <div class="premium-badge">$6.99 <span>/ month</span></div>
+    <h2 id="paywallTitle">This is a Premium feature</h2>
+    <p id="paywallBody">Fan art, fan theories, and weekly picks are reserved for Athenaeum Premium members.</p>
+    <button class="btn btn-gold btn-wide" id="paywallSubscribeBtn">Subscribe — $6.99/mo</button>
+    <button class="btn btn-ghost btn-wide" id="paywallClose2">Not now</button>
+  </div>
+</div>
+
+<script>
+/* ================================================================
+   THE ATHENAEUM — DATA LAYER
+   A seed catalog of real-feel books from many countries/genres,
+   plus a procedural generator that can keep producing "new" books
+   forever so recommendations never run dry.
+   ================================================================ */
+
+const GENRES = [
+  "Fantasy", "Romance", "Romantasy", "Sci-Fi", "Mystery", "Thriller",
+  "Horror", "Literary Fiction", "Historical Fiction", "Magical Realism",
+  "Contemporary", "Classic", "Poetry", "Memoir", "Young Adult",
+  "Crime", "Dystopian", "Adventure", "Mythology", "Gothic"
+];
+
+const MOODS = [
+  "Cozy & comforting", "Dark & haunting", "Swoony & romantic",
+  "Fast-paced & twisty", "Slow & meditative", "Epic & sweeping",
+  "Funny & light", "Heartbreaking", "Hopeful", "Strange & dreamlike"
+];
+
+const LENGTHS = ["Short (under 300pg)", "Medium (300–500pg)", "Long (500pg+)", "Doesn't matter"];
+
+const REGIONS = [
+  "Any region", "North America", "South America", "United Kingdom & Ireland",
+  "Continental Europe", "East Asia", "South Asia", "Southeast Asia",
+  "Middle East", "Africa", "Oceania"
+];
+
+/* Each scene "tag" maps to a procedural background built in scenes.js.
+   Multiple books can share a tag — the generator scatters details
+   (titles/colors/motifs) so each still feels distinct. */
+
+const SEED_BOOKS = [
+  {
+    id: "b001", title: "Fourth Wing", author: "Rebecca Yarros", country: "USA",
+    region: "North America", genres: ["Fantasy", "Romantasy", "Young Adult"],
+    mood: "Swoony & romantic", length: "Long (500pg+)", year: 2023, rating: 4.6,
+    cover: { bg: "#3a1620", accent: "#d4a23a", icon: "dragon" },
+    sceneTag: "dragons",
+    synopsis: "Violet Sorrengail was supposed to enter the Scribe Quadrant, safe among books and history. Instead, her mother forces her into the brutal Riders Quadrant, where she must bond with a dragon or die trying — assuming the other cadets don't kill her first.",
+    spotify: { name: "Fourth Wing: The Unofficial Playlist", img: "https://i.scdn.co/image/ab67706c0000da84e8107e6d9214baa81fb3d8b6" },
+  },
+  {
+    id: "b002", title: "Norwegian Wood", author: "Haruki Murakami", country: "Japan",
+    region: "East Asia", genres: ["Literary Fiction", "Contemporary"],
+    mood: "Slow & meditative", length: "Medium (300–500pg)", year: 1987, rating: 4.2,
+    cover: { bg: "#1a2333", accent: "#9fb8c9", icon: "leaf" },
+    sceneTag: "rainy-city",
+    synopsis: "Toru Watanabe looks back on his student years in Tokyo, caught between his loyalty to a troubled childhood friend's memory and his attraction to a vivacious, lively young woman — a quiet, aching novel about first love and loss.",
+    spotify: { name: "Norwegian Wood — Mood Mix", img: "https://i.scdn.co/image/ab67706c0000da84d4e36e3a4b9f8a8b1c1a1a1a" },
+  },
+  {
+    id: "b003", title: "One Hundred Years of Solitude", author: "Gabriel García Márquez", country: "Colombia",
+    region: "South America", genres: ["Magical Realism", "Classic", "Literary Fiction"],
+    mood: "Strange & dreamlike", length: "Long (500pg+)", year: 1967, rating: 4.5,
+    cover: { bg: "#2e2410", accent: "#e0a73a", icon: "flower" },
+    sceneTag: "jungle-village",
+    synopsis: "The Buendía family's century in the town of Macondo unspools through floating priests, plagues of insomnia, and a yellow butterfly that follows one man everywhere — a founding text of magical realism.",
+    spotify: { name: "Macondo — A Hundred Years", img: "https://i.scdn.co/image/ab67706c0000da84a1a1a1a1a1a1a1a1a1a1a1a1" },
+  },
+  {
+    id: "b004", title: "The Silent Patient", author: "Alex Michaelides", country: "UK",
+    region: "United Kingdom & Ireland", genres: ["Thriller", "Mystery", "Crime"],
+    mood: "Fast-paced & twisty", length: "Medium (300–500pg)", year: 2019, rating: 4.4,
+    cover: { bg: "#14181f", accent: "#7a2b2b", icon: "knife" },
+    sceneTag: "noir-mansion",
+    synopsis: "Alicia Berenson shot her husband five times and hasn't spoken a word since. Her psychotherapist becomes dangerously obsessed with uncovering the truth — and with her.",
+    spotify: { name: "The Silent Patient — Tension Mix", img: "https://i.scdn.co/image/ab67706c0000da84b2b2b2b2b2b2b2b2b2b2b2b2" },
+  },
+  {
+    id: "b005", title: "Pachinko", author: "Min Jin Lee", country: "South Korea",
+    region: "East Asia", genres: ["Historical Fiction", "Literary Fiction"],
+    mood: "Epic & sweeping", length: "Long (500pg+)", year: 2017, rating: 4.6,
+    cover: { bg: "#1f1a14", accent: "#c97b3d", icon: "lantern" },
+    sceneTag: "old-harbor",
+    synopsis: "Spanning four generations, from Japanese-occupied Korea to 1980s Tokyo, a family fights for dignity and survival as outsiders in a country that will never fully accept them.",
+    spotify: { name: "Pachinko — Generations", img: "https://i.scdn.co/image/ab67706c0000da84c3c3c3c3c3c3c3c3c3c3c3c3" },
+  },
+  {
+    id: "b006", title: "Mexican Gothic", author: "Silvia Moreno-Garcia", country: "Mexico",
+    region: "North America", genres: ["Horror", "Gothic", "Historical Fiction"],
+    mood: "Dark & haunting", length: "Medium (300–500pg)", year: 2020, rating: 4.1,
+    cover: { bg: "#241019", accent: "#8a4a6b", icon: "fungus" },
+    sceneTag: "moldering-manor",
+    synopsis: "Noemí travels to a crumbling estate in the Mexican countryside to check on her newly married cousin, and finds a house that breathes, dreams, and does not want to let either of them leave.",
+    spotify: { name: "Mexican Gothic — High Place Hum", img: "https://i.scdn.co/image/ab67706c0000da84d4d4d4d4d4d4d4d4d4d4d4d4" },
+  },
+  {
+    id: "b007", title: "Project Hail Mary", author: "Andy Weir", country: "USA",
+    region: "North America", genres: ["Sci-Fi", "Adventure"],
+    mood: "Fast-paced & twisty", length: "Medium (300–500pg)", year: 2021, rating: 4.7,
+    cover: { bg: "#0c1a2e", accent: "#3aa0d4", icon: "rocket" },
+    sceneTag: "deep-space",
+    synopsis: "A lone astronaut wakes up with amnesia on a spacecraft, the last hope to save Earth from extinction — and the only way out is science, grit, and an unlikely friendship.",
+    spotify: { name: "Project Hail Mary — Orbit", img: "https://i.scdn.co/image/ab67706c0000da84e5e5e5e5e5e5e5e5e5e5e5e5" },
+  },
+  {
+    id: "b008", title: "Half of a Yellow Sun", author: "Chimamanda Ngozi Adichie", country: "Nigeria",
+    region: "Africa", genres: ["Historical Fiction", "Literary Fiction"],
+    mood: "Heartbreaking", length: "Long (500pg+)", year: 2006, rating: 4.5,
+    cover: { bg: "#2e1f0c", accent: "#e0c23a", icon: "sun" },
+    sceneTag: "savanna-dusk",
+    synopsis: "Set during the Biafran War, three lives intertwine as Nigeria fractures — a houseboy, a revolutionary's lover, and an Englishman caught in a country tearing itself apart.",
+    spotify: { name: "Half of a Yellow Sun — Biafra", img: "https://i.scdn.co/image/ab67706c0000da84f6f6f6f6f6f6f6f6f6f6f6f6" },
+  },
+  {
+    id: "b009", title: "The Night Circus", author: "Erin Morgenstern", country: "USA",
+    region: "North America", genres: ["Fantasy", "Romance", "Magical Realism"],
+    mood: "Strange & dreamlike", length: "Long (500pg+)", year: 2011, rating: 4.4,
+    cover: { bg: "#16131f", accent: "#c9a876", icon: "tent" },
+    sceneTag: "midnight-circus",
+    synopsis: "Two young illusionists, bound since childhood to a competition neither fully understands, fall in love inside a black-and-white circus that only opens at night.",
+    spotify: { name: "Le Cirque des Rêves", img: "https://i.scdn.co/image/ab67706c0000da84a7a7a7a7a7a7a7a7a7a7a7a7" },
+  },
+  {
+    id: "b010", title: "The Kite Runner", author: "Khaled Hosseini", country: "Afghanistan",
+    region: "Middle East", genres: ["Literary Fiction", "Historical Fiction"],
+    mood: "Heartbreaking", length: "Medium (300–500pg)", year: 2003, rating: 4.6,
+    cover: { bg: "#1f1810", accent: "#d4823a", icon: "kite" },
+    sceneTag: "kabul-rooftops",
+    synopsis: "A story of friendship and betrayal between two boys in Kabul, and the guilt that follows one of them across decades and continents, demanding to be repaid.",
+    spotify: { name: "The Kite Runner — Kabul Skies", img: "https://i.scdn.co/image/ab67706c0000da84b8b8b8b8b8b8b8b8b8b8b8b8" },
+  },
+  {
+    id: "b011", title: "Convenience Store Woman", author: "Sayaka Murata", country: "Japan",
+    region: "East Asia", genres: ["Contemporary", "Literary Fiction"],
+    mood: "Funny & light", length: "Short (under 300pg)", year: 2016, rating: 3.9,
+    cover: { bg: "#10201c", accent: "#7ec9a8", icon: "bottle" },
+    sceneTag: "neon-konbini",
+    synopsis: "Keiko has worked the same convenience store for eighteen years, and has never quite understood why everyone insists she should want something else — a sharp, funny look at conformity.",
+    spotify: { name: "Convenience Store Woman — Aisle Loop", img: "https://i.scdn.co/image/ab67706c0000da84c9c9c9c9c9c9c9c9c9c9c9c9" },
+  },
+  {
+    id: "b012", title: "Shuggie Bain", author: "Douglas Stuart", country: "Scotland",
+    region: "United Kingdom & Ireland", genres: ["Literary Fiction", "Contemporary"],
+    mood: "Heartbreaking", length: "Long (500pg+)", year: 2020, rating: 4.3,
+    cover: { bg: "#1a1a22", accent: "#8a8aa0", icon: "rain",  },
+    sceneTag: "glasgow-tenement",
+    synopsis: "In 1980s Glasgow, young Shuggie tries to hold his family together as his mother's addiction consumes everything around them, in a debut as tender as it is unflinching.",
+    spotify: { name: "Shuggie Bain — Pithead", img: "https://i.scdn.co/image/ab67706c0000da84d1d1d1d1d1d1d1d1d1d1d1d1" },
+  },
+  {
+    id: "b013", title: "Babel", author: "R.F. Kuang", country: "China / USA",
+    region: "East Asia", genres: ["Fantasy", "Historical Fiction", "Dystopian"],
+    mood: "Epic & sweeping", length: "Long (500pg+)", year: 2022, rating: 4.5,
+    cover: { bg: "#1c1408", accent: "#c98c3a", icon: "tower" },
+    sceneTag: "oxford-tower",
+    synopsis: "At Oxford's Royal Institute of Translation, silver-working turns language into magic and empire into machine — and a young scholar from Canton must choose between his education and his people.",
+    spotify: { name: "Babel — Tower of Translation", img: "https://i.scdn.co/image/ab67706c0000da84e2e2e2e2e2e2e2e2e2e2e2e2" },
+  },
+  {
+    id: "b014", title: "Lessons in Chemistry", author: "Bonnie Garmus", country: "USA",
+    region: "North America", genres: ["Historical Fiction", "Contemporary", "Romance"],
+    mood: "Funny & light", length: "Medium (300–500pg)", year: 2022, rating: 4.5,
+    cover: { bg: "#241a10", accent: "#d9a23a", icon: "flask" },
+    sceneTag: "1960s-kitchen-lab",
+    synopsis: "A brilliant, prickly chemist is fired from her lab in 1960s California and ends up hosting a cooking show that accidentally radicalizes a generation of housewives.",
+    spotify: { name: "Lessons in Chemistry — Six-Thirty", img: "https://i.scdn.co/image/ab67706c0000da84f3f3f3f3f3f3f3f3f3f3f3f3" },
+  },
+  {
+    id: "b015", title: "The God of Small Things", author: "Arundhati Roy", country: "India",
+    region: "South Asia", genres: ["Literary Fiction", "Classic"],
+    mood: "Heartbreaking", length: "Medium (300–500pg)", year: 1997, rating: 4.2,
+    cover: { bg: "#1f240c", accent: "#9bbf3a", icon: "river" },
+    sceneTag: "kerala-river",
+    synopsis: "In Kerala, twins Estha and Rahel grow up shadowed by a tragedy that fractures their family along lines of caste, love, and the things that are simply not allowed to be said.",
+    spotify: { name: "Ayemenem — Monsoon", img: "https://i.scdn.co/image/ab67706c0000da84a9a9a9a9a9a9a9a9a9a9a9a9" },
+  },
+  {
+    id: "b016", title: "The Three-Body Problem", author: "Liu Cixin", country: "China",
+    region: "East Asia", genres: ["Sci-Fi", "Mystery"],
+    mood: "Strange & dreamlike", length: "Medium (300–500pg)", year: 2008, rating: 4.4,
+    cover: { bg: "#0a1018", accent: "#5ab4d4", icon: "star" },
+    sceneTag: "alien-signal",
+    synopsis: "A physicist's suicide, a virtual reality game, and a signal from beyond the stars converge into humanity's first contact with an alien civilization — and it does not go the way anyone hoped.",
+    spotify: { name: "Three-Body — Trisolaris", img: "https://i.scdn.co/image/ab67706c0000da84b1b1b1b1b1b1b1b1b1b1b1b1" },
+  },
+  {
+    id: "b017", title: "Where the Crawdads Sing", author: "Delia Owens", country: "USA",
+    region: "North America", genres: ["Mystery", "Literary Fiction", "Romance"],
+    mood: "Slow & meditative", length: "Medium (300–500pg)", year: 2018, rating: 4.5,
+    cover: { bg: "#142018", accent: "#5a9b6b", icon: "marsh" },
+    sceneTag: "marsh-cabin",
+    synopsis: "Abandoned by her family, Kya raises herself alone in the marshes of North Carolina — until a murder in town puts the 'Marsh Girl' at the center of a trial that could end everything.",
+    spotify: { name: "Crawdads — Marsh Hours", img: "https://i.scdn.co/image/ab67706c0000da84c2c2c2c2c2c2c2c2c2c2c2c2" },
+  },
+  {
+    id: "b018", title: "Klara and the Sun", author: "Kazuo Ishiguro", country: "UK",
+    region: "United Kingdom & Ireland", genres: ["Sci-Fi", "Literary Fiction", "Dystopian"],
+    mood: "Hopeful", length: "Medium (300–500pg)", year: 2021, rating: 4.1,
+    cover: { bg: "#1c1c10", accent: "#e0d23a", icon: "sun" },
+    sceneTag: "solar-suburb",
+    synopsis: "Klara is an Artificial Friend, built to observe and adore the humans around her. Through her eyes, a quietly devastating question unfolds: what does it mean to love, if you were built to?",
+    spotify: { name: "Klara and the Sun — Solar Hymn", img: "https://i.scdn.co/image/ab67706c0000da84d8d8d8d8d8d8d8d8d8d8d8d8" },
+  },
+  {
+    id: "b019", title: "Piranesi", author: "Susanna Clarke", country: "UK",
+    region: "United Kingdom & Ireland", genres: ["Fantasy", "Mystery", "Magical Realism"],
+    mood: "Strange & dreamlike", length: "Short (under 300pg)", year: 2020, rating: 4.4,
+    cover: { bg: "#10141c", accent: "#9aa8c9", icon: "statue" },
+    sceneTag: "endless-halls",
+    synopsis: "Piranesi lives in an infinite House of endless halls, tides, and statues, content and alone — until messages start appearing that suggest someone else remembers a different world.",
+    spotify: { name: "Piranesi — The House", img: "https://i.scdn.co/image/ab67706c0000da84e9e9e9e9e9e9e9e9e9e9e9e9" },
+  },
+  {
+    id: "b020", title: "Beloved", author: "Toni Morrison", country: "USA",
+    region: "North America", genres: ["Literary Fiction", "Classic", "Horror"],
+    mood: "Dark & haunting", length: "Medium (300–500pg)", year: 1987, rating: 4.3,
+    cover: { bg: "#1a1010", accent: "#a04a3a", icon: "ghost" },
+    sceneTag: "haunted-house-rural",
+    synopsis: "Sethe escaped slavery years ago, but a presence has moved into her house and taken the shape of the daughter she lost — a ghost story that is also an unflinching reckoning.",
+    spotify: { name: "Beloved — 124", img: "https://i.scdn.co/image/ab67706c0000da84f1f1f1f1f1f1f1f1f1f1f1f1" },
+  },
+  {
+    id: "b021", title: "The Vegetarian", author: "Han Kang", country: "South Korea",
+    region: "East Asia", genres: ["Literary Fiction", "Horror", "Magical Realism"],
+    mood: "Dark & haunting", length: "Short (under 300pg)", year: 2007, rating: 3.9,
+    cover: { bg: "#181020", accent: "#b06b9a", icon: "vine" },
+    sceneTag: "overgrown-apartment",
+    synopsis: "After a violent dream, Yeong-hye decides to stop eating meat — a quiet refusal that unravels her marriage, her family, and eventually her grip on her own body.",
+    spotify: { name: "The Vegetarian — Wilt", img: "https://i.scdn.co/image/ab67706c0000da84a3a3a3a3a3a3a3a3a3a3a3a3" },
+  },
+  {
+    id: "b022", title: "Circe", author: "Madeline Miller", country: "USA",
+    region: "North America", genres: ["Fantasy", "Mythology", "Romance"],
+    mood: "Epic & sweeping", length: "Medium (300–500pg)", year: 2018, rating: 4.7,
+    cover: { bg: "#0c1c20", accent: "#3ab4a0", icon: "trident" },
+    sceneTag: "aegean-island",
+    synopsis: "Banished to a deserted island for a crime against the gods, the witch Circe hones her powers, meets monsters and heroes alike, and slowly becomes the author of her own myth.",
+    spotify: { name: "Circe — Aiaia", img: "https://i.scdn.co/image/ab67706c0000da84b4b4b4b4b4b4b4b4b4b4b4b4" },
+  },
+  {
+    id: "b023", title: "A Little Life", author: "Hanya Yanagihara", country: "USA",
+    region: "North America", genres: ["Literary Fiction", "Contemporary"],
+    mood: "Heartbreaking", length: "Long (500pg+)", year: 2015, rating: 4.4,
+    cover: { bg: "#141414", accent: "#6b6b8a", icon: "thread" },
+    sceneTag: "manhattan-loft",
+    synopsis: "Four college friends build lives together in New York, but one of them carries a past so devastating it threatens to outlast every love that tries to reach him.",
+    spotify: { name: "A Little Life — Jude", img: "https://i.scdn.co/image/ab67706c0000da84e6e6e6e6e6e6e6e6e6e6e6e6" },
+  },
+  {
+    id: "b024", title: "Sapiens", author: "Yuval Noah Harari", country: "Israel",
+    region: "Middle East", genres: ["Memoir", "Literary Fiction"],
+    mood: "Epic & sweeping", length: "Long (500pg+)", year: 2011, rating: 4.5,
+    cover: { bg: "#241c0c", accent: "#c9a23a", icon: "skull" },
+    sceneTag: "ancient-savanna",
+    synopsis: "A sweeping account of how an unremarkable ape came to dominate the planet, told through the revolutions — cognitive, agricultural, scientific — that made us who we are.",
+    spotify: { name: "Sapiens — A Brief History", img: "https://i.scdn.co/image/ab67706c0000da84f4f4f4f4f4f4f4f4f4f4f4f4" },
+  },
+  {
+    id: "b025", title: "The House in the Cerulean Sea", author: "TJ Klune", country: "USA",
+    region: "North America", genres: ["Fantasy", "Romance", "Contemporary"],
+    mood: "Cozy & comforting", length: "Medium (300–500pg)", year: 2020, rating: 4.6,
+    cover: { bg: "#0c1c24", accent: "#3ac9d4", icon: "house" },
+    sceneTag: "seaside-cottage",
+    synopsis: "A by-the-books caseworker is sent to investigate an orphanage of magical children on a remote island, and finds something he never expected to find in his clipboard-and-rules life: home.",
+    spotify: { name: "Cerulean Sea — Marsyas Island", img: "https://i.scdn.co/image/ab67706c0000da84d2d2d2d2d2d2d2d2d2d2d2d2" },
+  },
+  {
+    id: "b026", title: "Children of Blood and Bone", author: "Tomi Adeyemi", country: "Nigeria / USA",
+    region: "Africa", genres: ["Fantasy", "Young Adult", "Mythology"],
+    mood: "Epic & sweeping", length: "Long (500pg+)", year: 2018, rating: 4.4,
+    cover: { bg: "#1c0c10", accent: "#d43a3a", icon: "staff" },
+    sceneTag: "orisha-savanna",
+    synopsis: "Magic vanished from Orïsha generations ago, along with the king's mercy for those who once wielded it. Zélie has one chance to bring magic back — and burn the whole corrupt kingdom down if she has to.",
+    spotify: { name: "Children of Blood and Bone — Orïsha", img: "https://i.scdn.co/image/ab67706c0000da84c4c4c4c4c4c4c4c4c4c4c4c4" },
+  },
+  {
+    id: "b027", title: "Tomorrow, and Tomorrow, and Tomorrow", author: "Gabrielle Zevin", country: "USA",
+    region: "North America", genres: ["Contemporary", "Literary Fiction"],
+    mood: "Hopeful", length: "Long (500pg+)", year: 2022, rating: 4.6,
+    cover: { bg: "#101820", accent: "#3a9bd4", icon: "controller" },
+    sceneTag: "pixel-studio",
+    synopsis: "Two childhood friends reunite in college and build a video game studio together, in a decades-spanning story about creation, identity, and the kind of love that isn't romance but isn't smaller for it.",
+    spotify: { name: "Tomorrow x3 — Unfair Games", img: "https://i.scdn.co/image/ab67706c0000da84e3e3e3e3e3e3e3e3e3e3e3e3" },
+  },
+  {
+    id: "b028", title: "The Buried Giant", author: "Kazuo Ishiguro", country: "UK",
+    region: "United Kingdom & Ireland", genres: ["Fantasy", "Literary Fiction", "Mythology"],
+    mood: "Slow & meditative", length: "Medium (300–500pg)", year: 2015, rating: 3.8,
+    cover: { bg: "#1c1c1c", accent: "#9a9a9a", icon: "mist" },
+    sceneTag: "misty-britain",
+    synopsis: "In a Britain stripped of memory by a strange fog, an elderly couple sets out to find a son they can barely recall, through a landscape of ogres, knights, and the things a kingdom would rather forget.",
+    spotify: { name: "The Buried Giant — The Mist", img: "https://i.scdn.co/image/ab67706c0000da84a5a5a5a5a5a5a5a5a5a5a5a5" },
+  },
+  {
+    id: "b029", title: "Like Water for Chocolate", author: "Laura Esquivel", country: "Mexico",
+    region: "North America", genres: ["Magical Realism", "Romance", "Historical Fiction"],
+    mood: "Swoony & romantic", length: "Short (under 300pg)", year: 1989, rating: 4.0,
+    cover: { bg: "#241008", accent: "#d4623a", icon: "pepper" },
+    sceneTag: "hacienda-kitchen",
+    synopsis: "Forbidden from marrying the man she loves, Tita pours every feeling into the food she cooks — and her recipes have a way of making everyone who eats them feel exactly what she feels.",
+    spotify: { name: "Like Water for Chocolate — Quail in Rose Petal Sauce", img: "https://i.scdn.co/image/ab67706c0000da84b5b5b5b5b5b5b5b5b5b5b5b5" },
+  },
+  {
+    id: "b030", title: "The Midnight Library", author: "Matt Haig", country: "UK",
+    region: "United Kingdom & Ireland", genres: ["Fantasy", "Contemporary", "Magical Realism"],
+    mood: "Hopeful", length: "Short (under 300pg)", year: 2020, rating: 4.2,
+    cover: { bg: "#0c0c1c", accent: "#5a5ad4", icon: "book" },
+    sceneTag: "infinite-library",
+    synopsis: "Between life and death is a library where every book lets Nora live a different version of her life — every choice she didn't make, waiting on a shelf to be opened.",
+    spotify: { name: "The Midnight Library — Between Lives", img: "https://i.scdn.co/image/ab67706c0000da84c6c6c6c6c6c6c6c6c6c6c6c6" },
+  },
+  {
+    id: "b031", title: "Snow Country", author: "Yasunari Kawabata", country: "Japan",
+    region: "East Asia", genres: ["Classic", "Literary Fiction", "Romance"],
+    mood: "Slow & meditative", length: "Short (under 300pg)", year: 1956, rating: 4.0,
+    cover: { bg: "#101824", accent: "#aac9e0", icon: "snowflake" },
+    sceneTag: "snow-onsen",
+    synopsis: "A wealthy dilettante travels repeatedly to a remote hot-spring town and into the orbit of a geisha whose devotion he can never quite return, against a landscape of falling snow.",
+    spotify: { name: "Snow Country — Onsen Stillness", img: "https://i.scdn.co/image/ab67706c0000da84d3d3d3d3d3d3d3d3d3d3d3d3" },
+  },
+  {
+    id: "b032", title: "An American Marriage", author: "Tayari Jones", country: "USA",
+    region: "North America", genres: ["Literary Fiction", "Contemporary", "Romance"],
+    mood: "Heartbreaking", length: "Medium (300–500pg)", year: 2018, rating: 4.2,
+    cover: { bg: "#1c1408", accent: "#c9823a", icon: "letter" },
+    sceneTag: "atlanta-porch",
+    synopsis: "A newly married couple's life is upended when the husband is wrongfully imprisoned — told in letters and alternating voices as both try to hold onto a marriage that time keeps stealing from them.",
+    spotify: { name: "An American Marriage — Letters", img: "https://i.scdn.co/image/ab67706c0000da84e7e7e7e7e7e7e7e7e7e7e7e7" },
+  },
+  {
+    id: "b033", title: "The Poppy War", author: "R.F. Kuang", country: "China / USA",
+    region: "East Asia", genres: ["Fantasy", "Historical Fiction", "Dystopian"],
+    mood: "Dark & haunting", length: "Long (500pg+)", year: 2018, rating: 4.4,
+    cover: { bg: "#1c0808", accent: "#d43a3a", icon: "flame" },
+    sceneTag: "war-torn-academy",
+    synopsis: "A war orphan tests into the empire's most elite military academy, only to discover that the gods of old myth are real, hungry, and willing to answer her call — at a terrible price.",
+    spotify: { name: "The Poppy War — Speerly", img: "https://i.scdn.co/image/ab67706c0000da84f7f7f7f7f7f7f7f7f7f7f7f7" },
+  },
+  {
+    id: "b034", title: "Salt to the Sea", author: "Ruta Sepetys", country: "USA / Lithuania",
+    region: "Continental Europe", genres: ["Historical Fiction", "Young Adult"],
+    mood: "Heartbreaking", length: "Medium (300–500pg)", year: 2016, rating: 4.5,
+    cover: { bg: "#0c1420", accent: "#6b9ac9", icon: "ship" },
+    sceneTag: "frozen-baltic-port",
+    synopsis: "Four young refugees converge on a doomed ship fleeing East Prussia in the final days of WWII, each carrying a secret that could save or sink them all.",
+    spotify: { name: "Salt to the Sea — Wilhelm Gustloff", img: "https://i.scdn.co/image/ab67706c0000da84a6a6a6a6a6a6a6a6a6a6a6a6" },
+  },
+  {
+    id: "b035", title: "Sea of Tranquility", author: "Emily St. John Mandel", country: "Canada",
+    region: "North America", genres: ["Sci-Fi", "Literary Fiction"],
+    mood: "Strange & dreamlike", length: "Medium (300–500pg)", year: 2022, rating: 4.1,
+    cover: { bg: "#0a0a18", accent: "#7a7ad4", icon: "moon" },
+    sceneTag: "moon-colony",
+    synopsis: "A strange flicker links a woman in 1912, a detective investigating time itself in 2401, and a writer on book tour during a pandemic — a quiet, looping novel about time, art, and the end of the world.",
+    spotify: { name: "Sea of Tranquility — Moon Colony Two", img: "https://i.scdn.co/image/ab67706c0000da84b6b6b6b6b6b6b6b6b6b6b6b6" },
+  },
+  {
+    id: "b036", title: "Iron Widow", author: "Xiran Jay Zhao", country: "China / Canada",
+    region: "East Asia", genres: ["Sci-Fi", "Fantasy", "Young Adult"],
+    mood: "Fast-paced & twisty", length: "Medium (300–500pg)", year: 2021, rating: 4.2,
+    cover: { bg: "#1c0c1c", accent: "#d43ac9", icon: "mecha" },
+    sceneTag: "chrysalis-mecha",
+    synopsis: "Pilots of giant transforming Chrysalises defend the wall against invading aliens — but female co-pilots rarely survive their male partners. Zetian intends to make sure it's the men who stop coming back.",
+    spotify: { name: "Iron Widow — Chrysalis", img: "https://i.scdn.co/image/ab67706c0000da84c7c7c7c7c7c7c7c7c7c7c7c7" },
+  },
+  {
+    id: "b037", title: "The Seven Husbands of Evelyn Hugo", author: "Taylor Jenkins Reid", country: "USA",
+    region: "North America", genres: ["Historical Fiction", "Romance", "Contemporary"],
+    mood: "Swoony & romantic", length: "Medium (300–500pg)", year: 2017, rating: 4.6,
+    cover: { bg: "#1c1010", accent: "#d4a23a", icon: "camera" },
+    sceneTag: "old-hollywood",
+    synopsis: "Reclusive movie icon Evelyn Hugo finally agrees to tell her life story to an unknown journalist — and the truth behind seven marriages turns out to be the love story no one expected.",
+    spotify: { name: "Evelyn Hugo — Old Hollywood", img: "https://i.scdn.co/image/ab67706c0000da84d5d5d5d5d5d5d5d5d5d5d5d5" },
+  },
+  {
+    id: "b038", title: "Homegoing", author: "Yaa Gyasi", country: "Ghana / USA",
+    region: "Africa", genres: ["Historical Fiction", "Literary Fiction"],
+    mood: "Epic & sweeping", length: "Long (500pg+)", year: 2016, rating: 4.5,
+    cover: { bg: "#1c1408", accent: "#d4823a", icon: "chain" },
+    sceneTag: "coastal-fort",
+    synopsis: "Two half-sisters in 18th-century Ghana take radically different paths — one sold into slavery, one married to a British slave trader — and the novel follows both bloodlines for three hundred years.",
+    spotify: { name: "Homegoing — Cape Coast", img: "https://i.scdn.co/image/ab67706c0000da84e8e8e8e8e8e8e8e8e8e8e8e8" },
+  },
+  {
+    id: "b039", title: "We Have Always Lived in the Castle", author: "Shirley Jackson", country: "USA",
+    region: "North America", genres: ["Gothic", "Horror", "Classic"],
+    mood: "Dark & haunting", length: "Short (under 300pg)", year: 1962, rating: 4.2,
+    cover: { bg: "#181010", accent: "#9a3a3a", icon: "sugar" },
+    sceneTag: "isolated-house",
+    synopsis: "Six years after the rest of her family died of arsenic poisoning at dinner, Merricat lives with her sister in a crumbling house at the edge of a hostile village — and someone is coming to visit.",
+    spotify: { name: "We Have Always Lived in the Castle — Blackberry Vines", img: "https://i.scdn.co/image/ab67706c0000da84f8f8f8f8f8f8f8f8f8f8f8f8" },
+  },
+  {
+    id: "b040", title: "The Alchemist", author: "Paulo Coelho", country: "Brazil",
+    region: "South America", genres: ["Fantasy", "Adventure", "Classic"],
+    mood: "Hopeful", length: "Short (under 300pg)", year: 1988, rating: 3.9,
+    cover: { bg: "#241c0c", accent: "#e0c23a", icon: "compass" },
+    sceneTag: "desert-caravan",
+    synopsis: "A shepherd boy leaves Spain to chase a recurring dream across the deserts of North Africa, in search of treasure — and of the kind of wisdom that only the journey itself can teach.",
+    spotify: { name: "The Alchemist — Personal Legend", img: "https://i.scdn.co/image/ab67706c0000da84a8a8a8a8a8a8a8a8a8a8a8a8" },
+  },
+];
+
+/* ---- Procedural generator: produces additional, plausible books so
+   the catalog and recommendations never feel like they run out. ---- */
+
+const GEN_FIRST = ["The", "A", "Beneath the", "Under the", "Songs of the", "The Last", "The Hidden", "Daughters of the", "The Forgotten", "Notes on the", "The Quiet", "Letters from the", "The Winter", "Echoes of the", "The Salt", "The Paper", "Children of the", "The Glass", "Whispers of the", "The Bone"];
+const GEN_SECOND = ["Garden", "Tide", "Library", "Orchard", "Lighthouse", "City", "Maps", "Sea", "Mountain", "Archive", "River", "Crown", "Wolves", "Moon", "Harbor", "Forest", "Train", "Market", "Court", "Sky"];
+const GEN_AUTHORS = [
+  ["A.", "Okafor"], ["Mei", "Lindqvist"], ["Rosa", "Ibarra"], ["Tomasz", "Adeyemi"], ["June", "Park"],
+  ["Idris", "Marchetti"], ["Nadia", "Voss"], ["Hana", "Brennan"], ["Kwame", "Tanaka"], ["Liesel", "Osei"],
+  ["Aroha", "Petrov"], ["Sami", "Lindgren"], ["Priya", "Nakamura"], ["Otieno", "Vance"], ["Yara", "Kowalski"],
+];
+const GEN_COUNTRIES = [
+  { country: "Brazil", region: "South America" }, { country: "Kenya", region: "Africa" },
+  { country: "Vietnam", region: "Southeast Asia" }, { country: "Poland", region: "Continental Europe" },
+  { country: "New Zealand", region: "Oceania" }, { country: "Egypt", region: "Middle East" },
+  { country: "Iceland", region: "Continental Europe" }, { country: "Indonesia", region: "Southeast Asia" },
+  { country: "Pakistan", region: "South Asia" }, { country: "Argentina", region: "South America" },
+  { country: "Senegal", region: "Africa" }, { country: "Finland", region: "Continental Europe" },
+  { country: "Philippines", region: "Southeast Asia" }, { country: "Morocco", region: "Africa" },
+  { country: "Australia", region: "Oceania" },
+];
+
+const SCENE_TAGS = [
+  "dragons", "rainy-city", "jungle-village", "noir-mansion", "old-harbor", "moldering-manor",
+  "deep-space", "savanna-dusk", "midnight-circus", "kabul-rooftops", "neon-konbini",
+  "glasgow-tenement", "oxford-tower", "1960s-kitchen-lab", "kerala-river", "alien-signal",
+  "marsh-cabin", "solar-suburb", "endless-halls", "haunted-house-rural", "overgrown-apartment",
+  "aegean-island", "manhattan-loft", "ancient-savanna", "seaside-cottage", "orisha-savanna",
+  "pixel-studio", "misty-britain", "hacienda-kitchen", "infinite-library", "snow-onsen",
+  "atlanta-porch", "war-torn-academy", "frozen-baltic-port", "moon-colony", "chrysalis-mecha",
+  "old-hollywood", "coastal-fort", "isolated-house", "desert-caravan"
+];
+
+const COVER_PALETTES = [
+  { bg: "#3a1620", accent: "#d4a23a" }, { bg: "#1a2333", accent: "#9fb8c9" },
+  { bg: "#2e2410", accent: "#e0a73a" }, { bg: "#14181f", accent: "#7a2b2b" },
+  { bg: "#1f1a14", accent: "#c97b3d" }, { bg: "#241019", accent: "#8a4a6b" },
+  { bg: "#0c1a2e", accent: "#3aa0d4" }, { bg: "#16131f", accent: "#c9a876" },
+  { bg: "#10201c", accent: "#7ec9a8" }, { bg: "#1c1408", accent: "#c98c3a" },
+  { bg: "#0c1c20", accent: "#3ab4a0" }, { bg: "#181020", accent: "#b06b9a" },
+];
+const COVER_ICONS = ["dragon", "leaf", "flower", "knife", "lantern", "fungus", "rocket", "sun", "tent", "kite", "bottle", "tower", "flask", "river", "star", "marsh", "statue", "ghost", "moon", "compass", "book", "ship", "mecha", "camera", "chain", "sugar"];
+
+const MOOD_LIST = MOODS;
+const LENGTH_LIST = LENGTHS;
+
+let _genCounter = 0;
+function mulberry32(seed) {
+  return function () {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function generateBook(seedNum, preferredGenres) {
+  const rnd = mulberry32(seedNum * 7919 + 13);
+  const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+  const a = pick(GEN_FIRST), b = pick(GEN_SECOND);
+  const title = `${a} ${b}`;
+  const authorParts = pick(GEN_AUTHORS);
+  const author = `${authorParts[0]} ${authorParts[1]}`;
+  const place = pick(GEN_COUNTRIES);
+  let genres;
+  if (preferredGenres && preferredGenres.length && rnd() > 0.25) {
+    genres = [pick(preferredGenres)];
+    if (rnd() > 0.5) genres.push(pick(GENRES));
+  } else {
+    genres = [pick(GENRES)];
+    if (rnd() > 0.6) genres.push(pick(GENRES));
+  }
+  genres = [...new Set(genres)];
+  const palette = pick(COVER_PALETTES);
+  const icon = pick(COVER_ICONS);
+  const sceneTag = pick(SCENE_TAGS);
+  const mood = pick(MOOD_LIST);
+  const length = pick(LENGTH_LIST);
+  const year = 1970 + Math.floor(rnd() * 55);
+  const rating = Math.round((3.4 + rnd() * 1.5) * 10) / 10;
+
+  const synopsisTemplates = [
+    `In ${place.country}, a ${pick(["reluctant heir", "wandering scholar", "stubborn midwife", "exiled sailor", "young cartographer", "grieving widow", "runaway apprentice"])} discovers that ${b.toLowerCase()} holds a secret the whole region has spent generations trying to forget.`,
+    `A family in ${place.country} guards a ${b.toLowerCase()} that does not appear on any map, and the ${pick(["youngest daughter", "estranged brother", "new bride", "last surviving cousin"])} is about to find out why.`,
+    `When the ${b.toLowerCase()} reopens after decades, a ${pick(["journalist", "translator", "fisherman", "night-shift nurse", "retired soldier"])} from ${place.country} is the only one willing to ask what really happened there.`,
+    `Told across three generations in ${place.country}, this novel follows a ${b.toLowerCase()} that survives wars, floods, and silence — and the people who keep coming back to it anyway.`,
+  ];
+  const synopsis = pick(synopsisTemplates);
+
+  return {
+    id: `gen-${seedNum}`,
+    title, author,
+    country: place.country, region: place.region,
+    genres, mood, length, year, rating,
+    cover: { bg: palette.bg, accent: palette.accent, icon },
+    sceneTag,
+    synopsis,
+    spotify: { name: `${title} — Reader's Mix`, img: null },
+    generated: true,
+  };
+}
+
+function getAllSeedBooks() { return SEED_BOOKS; }
+
+function getMoreBooks(count, offsetSeed, preferredGenres) {
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    out.push(generateBook(offsetSeed + i, preferredGenres));
+  }
+  return out;
+}
+
+</script>
+<script>
+/* ================================================================
+   THE ATHENAEUM — SCENE GENERATOR
+   Builds an animated SVG "world" behind the detail page, themed to
+   the book's sceneTag. Designed to look painterly/atmospheric using
+   layered gradients, silhouettes, and CSS-driven motion rather than
+   literal photo-realism (which isn't achievable in pure SVG/CSS) —
+   but readable instantly as "this book's world."
+   ================================================================ */
+
+const SCENES = {};
+
+function svgEl(tag, attrs, children) {
+  let s = `<${tag}`;
+  for (const k in attrs) s += ` ${k}="${attrs[k]}"`;
+  s += children ? `>${children}</${tag}>` : `/>`;
+  return s;
+}
+
+function skyGradient(id, top, mid, bottom) {
+  return `<linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0%" stop-color="${top}"/>
+    <stop offset="55%" stop-color="${mid}"/>
+    <stop offset="100%" stop-color="${bottom}"/>
+  </linearGradient>`;
+}
+
+function mountainPath(baseY, jaggedness, seedNum) {
+  const rnd = mulberry32(seedNum);
+  let d = `M0,${baseY}`;
+  let x = 0;
+  while (x < 1650) {
+    const dx = 80 + rnd() * 160;
+    x += dx;
+    const y = baseY - rnd() * jaggedness;
+    d += ` L${x.toFixed(0)},${y.toFixed(0)}`;
+  }
+  d += ` L1600,900 L0,900 Z`;
+  return d;
+}
+
+function starsField(count, seedNum) {
+  const rnd = mulberry32(seedNum);
+  let out = "";
+  for (let i = 0; i < count; i++) {
+    const x = rnd() * 1600, y = rnd() * 400, r = 0.6 + rnd() * 1.6;
+    const delay = (rnd() * 4).toFixed(2);
+    out += `<circle class="twinkle" cx="${x.toFixed(0)}" cy="${y.toFixed(0)}" r="${r.toFixed(1)}" fill="#fff" style="animation-delay:${delay}s"/>`;
+  }
+  return out;
+}
+
+/* ---- Scene builders. Each returns inner SVG markup (defs + content). ---- */
+
+SCENES["dragons"] = (b) => `
+<defs>${skyGradient("g1","#1a0a14","#3a1424","#0d0712")}</defs>
+<rect width="1600" height="900" fill="url(#g1)"/>
+${starsField(60, 4)}
+<g class="parallax-slow">
+  <path d="${mountainPath(620,160,11)}" fill="#160a14" opacity="0.9"/>
+</g>
+<g class="parallax-mid">
+  <path d="${mountainPath(700,120,22)}" fill="#220c18" opacity="0.95"/>
+</g>
+<g class="fly-dragon-1">
+  <path d="M0,0 C40,-20 90,-10 120,10 C150,-30 220,-40 260,0 C220,10 200,30 190,40 L120,30 L60,40 C50,20 20,10 0,0 Z" fill="#7a2b3a" opacity="0.92"/>
+  <ellipse cx="125" cy="18" rx="22" ry="10" fill="#9a3a4a"/>
+</g>
+<g class="fly-dragon-2">
+  <path d="M0,0 C40,-20 90,-10 120,10 C150,-30 220,-40 260,0 C220,10 200,30 190,40 L120,30 L60,40 C50,20 20,10 0,0 Z" fill="#5a2030" opacity="0.8"/>
+</g>
+<g class="ember-rise">${Array.from({length:14}).map((_,i)=>`<circle cx="${100+i*110}" cy="850" r="${2+ (i%3)}" fill="#d4a23a" class="ember" style="animation-delay:${(i*0.4).toFixed(1)}s"/>`).join("")}</g>
+`;
+
+SCENES["rainy-city"] = () => `
+<defs>${skyGradient("g2","#0c1018","#16202c","#1a2733")}</defs>
+<rect width="1600" height="900" fill="url(#g2)"/>
+<g class="parallax-slow">${Array.from({length:8}).map((_,i)=>`<rect x="${i*210}" y="${380+ (i%3)*40}" width="120" height="${500-(i%3)*40}" fill="#0c1420" opacity="0.9"/>`).join("")}</g>
+<g class="parallax-mid">${Array.from({length:10}).map((_,i)=>`<rect x="${i*170+30}" y="${460+(i%4)*30}" width="90" height="${440-(i%4)*30}" fill="#101a26" opacity="0.95"/><rect x="${i*170+60}" y="${500+(i%4)*30}" width="14" height="14" fill="#d4b85a" opacity="0.5" class="flicker"/>`).join("")}</g>
+<g class="rain">${Array.from({length:60}).map((_,i)=>`<line x1="${(i*37)%1600}" y1="-20" x2="${(i*37)%1600-20}" y2="40" stroke="#9fb8c9" stroke-width="1.5" opacity="0.5" class="raindrop" style="animation-delay:${(i%20)*0.07}s"/>`).join("")}</g>
+`;
+
+SCENES["jungle-village"] = () => `
+<defs>${skyGradient("g3","#1c1c08","#2e2410","#1a1408")}</defs>
+<rect width="1600" height="900" fill="url(#g3)"/>
+<g class="parallax-slow">${Array.from({length:10}).map((_,i)=>`<ellipse cx="${i*180}" cy="${650}" rx="90" ry="220" fill="#142008" opacity="0.85"/>`).join("")}</g>
+<g class="parallax-mid sway">${Array.from({length:14}).map((_,i)=>`<ellipse cx="${i*130+40}" cy="700" rx="50" ry="160" fill="#1c2c0c" opacity="0.9"/>`).join("")}</g>
+<g class="firefly">${Array.from({length:18}).map((_,i)=>`<circle cx="${(i*87)%1600}" cy="${600+(i*53)%250}" r="2.4" fill="#e0c23a" class="twinkle" style="animation-delay:${(i%6)*0.5}s"/>`).join("")}</g>
+`;
+
+SCENES["noir-mansion"] = () => `
+<defs>${skyGradient("g4","#0a0a0c","#14141a","#1c1c22")}</defs>
+<rect width="1600" height="900" fill="url(#g4)"/>
+<g class="parallax-slow"><polygon points="500,900 600,300 700,360 760,250 850,360 950,300 1050,900" fill="#0c0c10" opacity="0.95"/></g>
+<g class="flicker"><rect x="690" y="400" width="20" height="30" fill="#d4a23a" opacity="0.55"/></g>
+<g class="fog">${Array.from({length:5}).map((_,i)=>`<ellipse cx="${i*350}" cy="780" rx="260" ry="60" fill="#cccccc" opacity="0.06" class="drift" style="animation-delay:${i*1.2}s"/>`).join("")}</g>
+`;
+
+SCENES["old-harbor"] = () => `
+<defs>${skyGradient("g5","#1c1408","#3a280c","#241a0c")}</defs>
+<rect width="1600" height="900" fill="url(#g5)"/>
+<g class="parallax-slow">${Array.from({length:6}).map((_,i)=>`<polygon points="${i*280+40},700 ${i*280+90},540 ${i*280+140},700" fill="#241a10" opacity="0.85"/><line x1="${i*280+90}" y1="540" x2="${i*280+90}" y2="700" stroke="#1a1208" stroke-width="3"/>`).join("")}</g>
+<g class="bob"><ellipse cx="1100" cy="760" rx="220" ry="30" fill="#0c0a06" opacity="0.7"/></g>
+<g class="shimmer"><rect x="0" y="780" width="1600" height="120" fill="#c97b3d" opacity="0.08"/></g>
+`;
+
+SCENES["moldering-manor"] = () => `
+<defs>${skyGradient("g6","#160a14","#241019","#1a0c16")}</defs>
+<rect width="1600" height="900" fill="url(#g6)"/>
+<g class="parallax-slow"><rect x="500" y="260" width="600" height="500" fill="#1c0e1c" opacity="0.95"/><polygon points="500,260 800,120 1100,260" fill="#160a16"/></g>
+<g class="sway">${Array.from({length:6}).map((_,i)=>`<ellipse cx="${i*280-40}" cy="650" rx="60" ry="200" fill="#0e0610" opacity="0.6"/>`).join("")}</g>
+<g class="fog">${Array.from({length:4}).map((_,i)=>`<ellipse cx="${i*420}" cy="760" rx="300" ry="70" fill="#8a4a6b" opacity="0.1" class="drift" style="animation-delay:${i}s"/>`).join("")}</g>
+`;
+
+SCENES["deep-space"] = () => `
+<defs>${skyGradient("g7","#04060c","#0a1020","#0c1a2e")}</defs>
+<rect width="1600" height="900" fill="url(#g7)"/>
+${starsField(110, 9)}
+<g class="parallax-slow rotate-slow" transform="translate(1250,200)"><circle r="120" fill="#3a5a7a" opacity="0.5"/><circle r="120" fill="none" stroke="#5ab4d4" stroke-width="2" opacity="0.4"/></g>
+<g class="drift-ship"><path d="M0,0 L60,10 L40,30 L-10,26 Z" fill="#8fa8c9"/><circle cx="-5" cy="14" r="4" fill="#3aa0d4" class="flicker"/></g>
+`;
+
+SCENES["savanna-dusk"] = () => `
+<defs>${skyGradient("g8","#241008","#5a2c0c","#8a4a14")}</defs>
+<rect width="1600" height="900" fill="url(#g8)"/>
+<circle cx="1250" cy="260" r="90" fill="#e0a73a" opacity="0.85"/>
+<g class="parallax-slow">${Array.from({length:8}).map((_,i)=>`<ellipse cx="${i*220}" cy="700" rx="14" ry="120" fill="#1a0c06" opacity="0.8"/>`).join("")}</g>
+<g class="parallax-mid">${Array.from({length:5}).map((_,i)=>`<g transform="translate(${i*300+80},650)"><ellipse cx="0" cy="0" rx="22" ry="14" fill="#140a04"/><line x1="-15" y1="6" x2="-25" y2="40" stroke="#140a04" stroke-width="5"/><line x1="12" y1="8" x2="20" y2="42" stroke="#140a04" stroke-width="5"/></g>`).join("")}</g>
+`;
+
+SCENES["midnight-circus"] = () => `
+<defs>${skyGradient("g9","#0c0a10","#16131f","#0e0c14")}</defs>
+<rect width="1600" height="900" fill="url(#g9)"/>
+${starsField(50,15)}
+<g class="parallax-slow">${Array.from({length:5}).map((_,i)=>`<polygon points="${i*320+100},700 ${i*320+220},420 ${i*320+340},700" fill="${i%2?'#0c0c0c':'#1a1a1a'}" opacity="0.95"/><circle cx="${i*320+220}" cy="420" r="6" fill="#c9a876" class="flicker"/>`).join("")}</g>
+<g class="firefly">${Array.from({length:14}).map((_,i)=>`<circle cx="${(i*97)%1600}" cy="${500+(i*61)%200}" r="2" fill="#e8d9c0" class="twinkle" style="animation-delay:${(i%5)*0.6}s"/>`).join("")}</g>
+`;
+
+SCENES["kabul-rooftops"] = () => `
+<defs>${skyGradient("g10","#1c1408","#3a280c","#5a4014")}</defs>
+<rect width="1600" height="900" fill="url(#g10)"/>
+<g class="parallax-slow">${Array.from({length:7}).map((_,i)=>`<rect x="${i*240}" y="${500+(i%3)*40}" width="190" height="${420-(i%3)*40}" fill="#1c140c" opacity="0.92"/>`).join("")}</g>
+<g class="kite-fly"><path d="M0,0 L40,20 L0,40 L-40,20 Z" fill="#d4823a"/><path d="M0,40 L0,100" stroke="#caa" stroke-width="1" opacity="0.4"/></g>
+`;
+
+SCENES["neon-konbini"] = () => `
+<defs>${skyGradient("g11","#0a1410","#10201c","#142824")}</defs>
+<rect width="1600" height="900" fill="url(#g11)"/>
+<g class="parallax-mid">${Array.from({length:9}).map((_,i)=>`<rect x="${i*190}" y="${420+(i%3)*30}" width="150" height="${480-(i%3)*30}" fill="#0c1814" opacity="0.92"/>`).join("")}</g>
+<g class="flicker"><rect x="650" y="560" width="300" height="160" fill="#7ec9a8" opacity="0.18"/></g>
+<g class="rain">${Array.from({length:40}).map((_,i)=>`<line x1="${(i*41)%1600}" y1="-10" x2="${(i*41)%1600-10}" y2="30" stroke="#7ec9a8" stroke-width="1" opacity="0.3" class="raindrop" style="animation-delay:${(i%20)*0.08}s"/>`).join("")}</g>
+`;
+
+SCENES["glasgow-tenement"] = () => `
+<defs>${skyGradient("g12","#14141a","#1c1c26","#22222c")}</defs>
+<rect width="1600" height="900" fill="url(#g12)"/>
+<g class="parallax-slow">${Array.from({length:6}).map((_,i)=>`<rect x="${i*280}" y="380" width="240" height="520" fill="#16161e" opacity="0.95"/>`).join("")}</g>
+<g class="rain">${Array.from({length:70}).map((_,i)=>`<line x1="${(i*31)%1600}" y1="-20" x2="${(i*31)%1600-25}" y2="40" stroke="#8a8aa0" stroke-width="1.4" opacity="0.45" class="raindrop" style="animation-delay:${(i%20)*0.06}s"/>`).join("")}</g>
+`;
+
+SCENES["oxford-tower"] = () => `
+<defs>${skyGradient("g13","#0c0a06","#1c1408","#241c0c")}</defs>
+<rect width="1600" height="900" fill="url(#g13)"/>
+<g class="parallax-slow"><rect x="680" y="200" width="180" height="600" fill="#1a1408" opacity="0.95"/><polygon points="680,200 770,100 860,200" fill="#140e06"/></g>
+<g class="rotate-slow" transform="translate(770,500)"><circle r="3" fill="#c98c3a"/><line x1="0" y1="0" x2="0" y2="-60" stroke="#c98c3a" stroke-width="1.5"/></g>
+${starsField(40,18)}
+`;
+
+SCENES["1960s-kitchen-lab"] = () => `
+<defs>${skyGradient("g14","#241a10","#3a2c14","#4a3818")}</defs>
+<rect width="1600" height="900" fill="url(#g14)"/>
+<g class="parallax-mid">${Array.from({length:5}).map((_,i)=>`<rect x="${i*320+60}" y="600" width="220" height="40" fill="#1c140c" opacity="0.8"/><rect x="${i*320+80}" y="540" width="30" height="60" fill="${i%2?'#d9a23a':'#9bbf3a'}" opacity="0.6"/>`).join("")}</g>
+<g class="flicker"><ellipse cx="800" cy="500" rx="40" ry="60" fill="#d9a23a" opacity="0.3"/></g>
+`;
+
+SCENES["kerala-river"] = () => `
+<defs>${skyGradient("g15","#0c1404","#1c2c0c","#2c3c10")}</defs>
+<rect width="1600" height="900" fill="url(#g15)"/>
+<g class="parallax-slow">${Array.from({length:10}).map((_,i)=>`<ellipse cx="${i*170}" cy="650" rx="60" ry="200" fill="#0c1804" opacity="0.85"/>`).join("")}</g>
+<g class="shimmer"><rect x="0" y="760" width="1600" height="140" fill="#9bbf3a" opacity="0.1"/></g>
+`;
+
+SCENES["alien-signal"] = () => `
+<defs>${skyGradient("g16","#04080c","#0a141c","#0c1c28")}</defs>
+<rect width="1600" height="900" fill="url(#g16)"/>
+${starsField(120,21)}
+<g class="rotate-slow" transform="translate(1280,260)"><circle r="80" fill="none" stroke="#5ab4d4" stroke-width="2" opacity="0.5"/><circle r="50" fill="none" stroke="#5ab4d4" stroke-width="1.4" opacity="0.4"/><circle r="3" fill="#5ab4d4"/></g>
+<g class="signal-pulse"><circle cx="1280" cy="260" r="10" fill="none" stroke="#5ab4d4" stroke-width="2"/></g>
+`;
+
+SCENES["marsh-cabin"] = () => `
+<defs>${skyGradient("g17","#0c1410","#14241a","#1c301c")}</defs>
+<rect width="1600" height="900" fill="url(#g17)"/>
+<g class="parallax-slow">${Array.from({length:14}).map((_,i)=>`<line x1="${i*120}" y1="700" x2="${i*120+10}" y2="500" stroke="#1c2c14" stroke-width="6" opacity="0.7"/>`).join("")}</g>
+<g class="firefly">${Array.from({length:12}).map((_,i)=>`<circle cx="${(i*113)%1600}" cy="${600+(i*47)%200}" r="2" fill="#bfe07a" class="twinkle" style="animation-delay:${(i%4)*0.7}s"/>`).join("")}</g>
+`;
+
+SCENES["solar-suburb"] = () => `
+<defs>${skyGradient("g18","#1c1c0c","#3a3a14","#5a5a1c")}</defs>
+<rect width="1600" height="900" fill="url(#g18)"/>
+<circle cx="1300" cy="220" r="100" fill="#e0d23a" opacity="0.7"/>
+<g class="parallax-slow">${Array.from({length:6}).map((_,i)=>`<polygon points="${i*280+60},700 ${i*280+160},560 ${i*280+260},700" fill="#1c1c0c" opacity="0.85"/>`).join("")}</g>
+`;
+
+SCENES["endless-halls"] = () => `
+<defs>${skyGradient("g19","#0c0e14","#161a24","#1c2230")}</defs>
+<rect width="1600" height="900" fill="url(#g19)"/>
+<g class="parallax-slow">${Array.from({length:8}).map((_,i)=>`<rect x="${i*200+20}" y="200" width="40" height="600" fill="#10141c" opacity="0.9"/>`).join("")}</g>
+<g class="parallax-mid">${Array.from({length:4}).map((_,i)=>`<circle cx="${i*420+200}" cy="600" r="30" fill="none" stroke="#9aa8c9" stroke-width="3" opacity="0.4"/>`).join("")}</g>
+`;
+
+SCENES["haunted-house-rural"] = () => `
+<defs>${skyGradient("g20","#0c0808","#1a1010","#221414")}</defs>
+<rect width="1600" height="900" fill="url(#g20)"/>
+<g class="parallax-slow"><rect x="600" y="380" width="400" height="380" fill="#140c0c" opacity="0.95"/><polygon points="600,380 800,260 1000,380" fill="#100a0a"/></g>
+<g class="flicker"><rect x="760" y="500" width="24" height="30" fill="#a04a3a" opacity="0.4"/></g>
+<g class="fog">${Array.from({length:4}).map((_,i)=>`<ellipse cx="${i*420}" cy="780" rx="280" ry="60" fill="#a04a3a" opacity="0.06" class="drift" style="animation-delay:${i}s"/>`).join("")}</g>
+`;
+
+SCENES["overgrown-apartment"] = () => `
+<defs>${skyGradient("g21","#100c18","#181020","#1c1424")}</defs>
+<rect width="1600" height="900" fill="url(#g21)"/>
+<g class="parallax-slow">${Array.from({length:6}).map((_,i)=>`<rect x="${i*280}" y="350" width="240" height="550" fill="#140c1c" opacity="0.92"/>`).join("")}</g>
+<g class="sway">${Array.from({length:10}).map((_,i)=>`<path d="M${i*160+40},900 Q${i*160+30},700 ${i*160+60},500" stroke="#3a6b4a" stroke-width="5" fill="none" opacity="0.5"/>`).join("")}</g>
+`;
+
+SCENES["aegean-island"] = () => `
+<defs>${skyGradient("g22","#0c1c24","#14303a","#1c4450")}</defs>
+<rect width="1600" height="900" fill="url(#g22)"/>
+<g class="parallax-slow"><ellipse cx="400" cy="780" rx="500" ry="120" fill="#0a1418" opacity="0.7"/></g>
+<g class="parallax-mid">${Array.from({length:5}).map((_,i)=>`<rect x="${i*100+100}" y="600" width="60" height="80" fill="#e8e4d8" opacity="0.85"/>`).join("")}</g>
+<g class="shimmer"><rect x="0" y="780" width="1600" height="140" fill="#3ab4a0" opacity="0.15"/></g>
+`;
+
+SCENES["manhattan-loft"] = () => `
+<defs>${skyGradient("g23","#0c0c10","#14141c","#1c1c26")}</defs>
+<rect width="1600" height="900" fill="url(#g23)"/>
+<g class="parallax-slow">${Array.from({length:9}).map((_,i)=>`<rect x="${i*180}" y="${300+(i%4)*60}" width="150" height="${600-(i%4)*60}" fill="#101018" opacity="0.92"/>`).join("")}</g>
+<g class="flicker">${Array.from({length:14}).map((_,i)=>`<rect x="${(i*113)%1600+10}" y="${340+(i*53)%500}" width="14" height="18" fill="#d9c98a" opacity="${0.2+(i%3)*0.15}"/>`).join("")}</g>
+`;
+
+SCENES["ancient-savanna"] = () => SCENES["savanna-dusk"]({});
+
+SCENES["seaside-cottage"] = () => `
+<defs>${skyGradient("g24","#0c1c24","#163040","#1c4450")}</defs>
+<rect width="1600" height="900" fill="url(#g24)"/>
+<g class="parallax-slow"><rect x="700" y="560" width="220" height="160" fill="#1c2c2c" opacity="0.9"/><polygon points="700,560 810,460 920,560" fill="#142020"/></g>
+<g class="shimmer"><rect x="0" y="760" width="1600" height="140" fill="#3ac9d4" opacity="0.14"/></g>
+`;
+
+SCENES["orisha-savanna"] = () => `
+<defs>${skyGradient("g25","#240c0c","#3a1414","#5a1c1c")}</defs>
+<rect width="1600" height="900" fill="url(#g25)"/>
+<circle cx="1250" cy="260" r="90" fill="#d43a3a" opacity="0.6"/>
+<g class="parallax-slow">${Array.from({length:8}).map((_,i)=>`<ellipse cx="${i*220}" cy="700" rx="14" ry="120" fill="#1a0606" opacity="0.85"/>`).join("")}</g>
+`;
+
+SCENES["pixel-studio"] = () => `
+<defs>${skyGradient("g26","#0c1018","#10182a","#101c30")}</defs>
+<rect width="1600" height="900" fill="url(#g26)"/>
+<g class="parallax-mid">${Array.from({length:30}).map((_,i)=>`<rect x="${(i*53)%1600}" y="${(i*87)%700+100}" width="10" height="10" fill="${i%3?'#3a9bd4':'#d4a23a'}" opacity="0.5" class="twinkle" style="animation-delay:${(i%6)*0.4}s"/>`).join("")}</g>
+`;
+
+SCENES["misty-britain"] = () => `
+<defs>${skyGradient("g27","#1c1c1c","#262626","#303030")}</defs>
+<rect width="1600" height="900" fill="url(#g27)"/>
+<g class="parallax-slow"><path d="${mountainPath(640,100,29)}" fill="#1a1a1a" opacity="0.7"/></g>
+<g class="fog">${Array.from({length:6}).map((_,i)=>`<ellipse cx="${i*320}" cy="${700+(i%2)*40}" rx="320" ry="80" fill="#cccccc" opacity="0.08" class="drift" style="animation-delay:${i*1.1}s"/>`).join("")}</g>
+`;
+
+SCENES["hacienda-kitchen"] = () => `
+<defs>${skyGradient("g28","#241008","#3a1c0c","#4a2810")}</defs>
+<rect width="1600" height="900" fill="url(#g28)"/>
+<g class="parallax-mid">${Array.from({length:5}).map((_,i)=>`<rect x="${i*320+60}" y="600" width="220" height="40" fill="#1c0e08" opacity="0.8"/>`).join("")}</g>
+<g class="ember-rise">${Array.from({length:10}).map((_,i)=>`<circle cx="${150+i*140}" cy="800" r="2.4" fill="#d4623a" class="ember" style="animation-delay:${(i*0.5).toFixed(1)}s"/>`).join("")}</g>
+`;
+
+SCENES["infinite-library"] = () => `
+<defs>${skyGradient("g29","#0c0c1c","#10102a","#141438")}</defs>
+<rect width="1600" height="900" fill="url(#g29)"/>
+<g class="parallax-slow">${Array.from({length:9}).map((_,i)=>`<rect x="${i*180}" y="200" width="150" height="650" fill="#0e0e22" opacity="0.9"/>${Array.from({length:8}).map((_,j)=>`<rect x="${i*180+10+ (j%4)*32}" y="${230+Math.floor(j/4)*280}" width="22" height="60" fill="#3a3a5a" opacity="0.5"/>`).join("")}`).join("")}</g>
+`;
+
+SCENES["snow-onsen"] = () => `
+<defs>${skyGradient("g30","#101820","#1c2c38","#283c48")}</defs>
+<rect width="1600" height="900" fill="url(#g30)"/>
+<g class="parallax-slow"><path d="${mountainPath(560,140,33)}" fill="#1a2630" opacity="0.85"/></g>
+<g class="snowfall">${Array.from({length:60}).map((_,i)=>`<circle cx="${(i*41)%1600}" cy="-10" r="2" fill="#fff" opacity="0.6" class="snowflake-fall" style="animation-delay:${(i%20)*0.3}s"/>`).join("")}</g>
+`;
+
+SCENES["atlanta-porch"] = () => `
+<defs>${skyGradient("g31","#1c1408","#2c2010","#3a2c14")}</defs>
+<rect width="1600" height="900" fill="url(#g31)"/>
+<g class="parallax-slow"><rect x="640" y="540" width="320" height="220" fill="#1c140c" opacity="0.9"/></g>
+<g class="firefly">${Array.from({length:10}).map((_,i)=>`<circle cx="${(i*131)%1600}" cy="${600+(i*61)%200}" r="2" fill="#d9c98a" class="twinkle" style="animation-delay:${(i%5)*0.6}s"/>`).join("")}</g>
+`;
+
+SCENES["war-torn-academy"] = () => `
+<defs>${skyGradient("g32","#1c0808","#2c1010","#3a1414")}</defs>
+<rect width="1600" height="900" fill="url(#g32)"/>
+<g class="parallax-slow"><rect x="600" y="300" width="400" height="500" fill="#1c0e0e" opacity="0.9"/><polygon points="600,300 800,180 1000,300" fill="#140a0a"/></g>
+<g class="ember-rise">${Array.from({length:12}).map((_,i)=>`<circle cx="${100+i*120}" cy="850" r="2.2" fill="#d43a3a" class="ember" style="animation-delay:${(i*0.45).toFixed(1)}s"/>`).join("")}</g>
+`;
+
+SCENES["frozen-baltic-port"] = () => `
+<defs>${skyGradient("g33","#0c1420","#16242c","#1c2c34")}</defs>
+<rect width="1600" height="900" fill="url(#g33)"/>
+<g class="parallax-slow">${Array.from({length:5}).map((_,i)=>`<polygon points="${i*320+60},760 ${i*320+260},760 ${i*320+200},660 ${i*320+120},660" fill="#0a1014" opacity="0.85"/>`).join("")}</g>
+<g class="snowfall">${Array.from({length:50}).map((_,i)=>`<circle cx="${(i*37)%1600}" cy="-10" r="1.8" fill="#cfe6f0" opacity="0.6" class="snowflake-fall" style="animation-delay:${(i%20)*0.3}s"/>`).join("")}</g>
+`;
+
+SCENES["moon-colony"] = () => `
+<defs>${skyGradient("g34","#06060e","#0c0c1a","#0a0a14")}</defs>
+<rect width="1600" height="900" fill="url(#g34)"/>
+${starsField(90,40)}
+<g class="parallax-slow"><circle cx="1300" cy="650" r="160" fill="#8a8a9a" opacity="0.3"/></g>
+<g class="parallax-mid">${Array.from({length:4}).map((_,i)=>`<rect x="${i*340+100}" y="600" width="60" height="90" fill="#3a3a4a" opacity="0.7"/>`).join("")}</g>
+`;
+
+SCENES["chrysalis-mecha"] = () => `
+<defs>${skyGradient("g35","#1c0c1c","#2c1024","#3a142c")}</defs>
+<rect width="1600" height="900" fill="url(#g35)"/>
+<g class="parallax-slow rotate-slow" transform="translate(800,400)"><polygon points="0,-120 60,-40 40,80 -40,80 -60,-40" fill="#3a1c34" opacity="0.7"/><circle r="14" fill="#d43ac9" class="flicker"/></g>
+${starsField(40,44)}
+`;
+
+SCENES["old-hollywood"] = () => `
+<defs>${skyGradient("g36","#1c1010","#2c1818","#3a2020")}</defs>
+<rect width="1600" height="900" fill="url(#g36)"/>
+<g class="parallax-slow">${Array.from({length:5}).map((_,i)=>`<rect x="${i*320+60}" y="450" width="20" height="350" fill="#241414" opacity="0.85"/>`).join("")}</g>
+<g class="flicker">${Array.from({length:30}).map((_,i)=>`<circle cx="${(i*53)%1600}" cy="${480+(i*23)%50}" r="2" fill="#d4a23a" opacity="${0.3+(i%4)*0.15}"/>`).join("")}</g>
+`;
+
+SCENES["coastal-fort"] = () => `
+<defs>${skyGradient("g37","#1c1408","#2c2010","#3a2c14")}</defs>
+<rect width="1600" height="900" fill="url(#g37)"/>
+<g class="parallax-slow"><rect x="600" y="500" width="400" height="300" fill="#1c140c" opacity="0.92"/>${Array.from({length:6}).map((_,i)=>`<rect x="${620+i*60}" y="480" width="40" height="30" fill="#1c140c" opacity="0.92"/>`).join("")}</g>
+<g class="shimmer"><rect x="0" y="800" width="1600" height="100" fill="#d4823a" opacity="0.1"/></g>
+`;
+
+SCENES["isolated-house"] = () => `
+<defs>${skyGradient("g38","#0c0808","#1a1010","#221414")}</defs>
+<rect width="1600" height="900" fill="url(#g38)"/>
+<g class="parallax-slow"><rect x="650" y="450" width="300" height="320" fill="#160c0c" opacity="0.95"/><polygon points="650,450 800,350 950,450" fill="#120a0a"/></g>
+<g class="sway">${Array.from({length:6}).map((_,i)=>`<path d="M${i*280+40},900 Q${i*280+20},700 ${i*280+60},500" stroke="#3a1c1c" stroke-width="6" fill="none" opacity="0.5"/>`).join("")}</g>
+`;
+
+SCENES["desert-caravan"] = () => `
+<defs>${skyGradient("g39","#241c0c","#4a3814","#6a501c")}</defs>
+<rect width="1600" height="900" fill="url(#g39)"/>
+<circle cx="1300" cy="240" r="95" fill="#e0c23a" opacity="0.75"/>
+<g class="parallax-slow">${Array.from({length:5}).map((_,i)=>`<ellipse cx="${i*350}" cy="780" rx="320" ry="60" fill="#1c1408" opacity="0.5"/>`).join("")}</g>
+`;
+
+/* Default idle ambience shown across the whole site (home, catalog, quiz, etc.)
+   — a quiet starfield over distant library stacks, used whenever no specific
+   book scene is active. Kept subtle so it doesn't compete with UI content. */
+function buildIdleSceneSVG() {
+  return `
+  <defs>${skyGradient("gidle","#100b1c","#160f24","#0c0916")}</defs>
+  <rect width="1600" height="900" fill="url(#gidle)"/>
+  ${starsField(70, 99)}
+  <g class="parallax-slow depth-blur-far">${Array.from({length:11}).map((_,i)=>`<rect x="${i*150}" y="560" width="120" height="340" fill="#140f22" opacity="0.7"/>`).join("")}</g>
+  <g class="cloud-drift-1"><ellipse cx="300" cy="200" rx="260" ry="50" fill="#3a2c5a" opacity="0.06"/></g>
+  <g class="cloud-drift-2"><ellipse cx="1100" cy="320" rx="320" ry="60" fill="#5a3a6a" opacity="0.05"/></g>
+  <g class="firefly">${Array.from({length:10}).map((_,i)=>`<circle cx="${(i*151)%1600}" cy="${300+(i*73)%400}" r="1.6" fill="#c9a876" class="twinkle" style="animation-delay:${(i%6)*0.7}s"/>`).join("")}</g>
+  `;
+}
+
+/* Fallback generic atmospheric scene for any sceneTag not explicitly defined
+   (keeps the "endless generated books" feature visually grounded). */
+function genericScene(b) {
+  const palette = (b && b.cover) || { bg: "#16131f", accent: "#c9a876" };
+  return `
+<defs>${skyGradient("gx", "#0c0a14", palette.bg, "#0a0810")}</defs>
+<rect width="1600" height="900" fill="url(#gx)"/>
+${starsField(50, (b && b.id ? b.id.length : 5) * 7 + 3)}
+<g class="parallax-slow"><path d="${mountainPath(640, 130, 50)}" fill="${palette.bg}" opacity="0.85"/></g>
+<g class="firefly">${Array.from({length:10}).map((_,i)=>`<circle cx="${(i*113)%1600}" cy="${550+(i*61)%250}" r="2" fill="${palette.accent}" class="twinkle" style="animation-delay:${(i%5)*0.6}s"/>`).join("")}</g>
+`;
+}
+
+function buildSceneSVG(book) {
+  const builder = SCENES[book.sceneTag];
+  try {
+    return builder ? builder(book) : genericScene(book);
+  } catch (e) {
+    return genericScene(book);
+  }
+}
+
+</script>
+<script>
+/* ================================================================
+   THE ATHENAEUM — COVER ART
+   Resolves real book cover images at runtime using Open Library's
+   free, public, no-key APIs:
+     - Search:  https://openlibrary.org/search.json?title=...&author=...
+     - Covers:  https://covers.openlibrary.org/b/id/{cover_id}-L.jpg
+   This runs in the visitor's browser (not a build step), so it works
+   for the fixed seed catalog AND for every procedurally generated
+   book — anything Open Library doesn't recognize just falls back to
+   the painted icon cover, which is the correct behavior for invented
+   titles.
+   ================================================================ */
+
+const CoverArt = (function () {
+  const cache = new Map(); // key "title|author" -> url string | null (null = confirmed no cover)
+  const pending = new Map(); // key -> Promise
+
+  function cacheKey(title, author) {
+    return (title || "").toLowerCase().trim() + "|" + (author || "").toLowerCase().trim();
+  }
+
+  async function resolve(book) {
+    const key = cacheKey(book.title, book.author);
+    if (cache.has(key)) return cache.get(key);
+    if (pending.has(key)) return pending.get(key);
+
+    const p = (async () => {
+      try {
+        const q = encodeURIComponent(book.title);
+        const a = encodeURIComponent((book.author || "").split("/")[0].trim());
+        const url = `https://openlibrary.org/search.json?title=${q}&author=${a}&limit=3&fields=cover_i,title,author_name`;
+        const res = await fetch(url, { signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : undefined });
+        if (!res.ok) throw new Error("search failed");
+        const data = await res.json();
+        const docs = (data && data.docs) || [];
+        const withCover = docs.find(d => d.cover_i);
+        if (withCover) {
+          const coverUrl = `https://covers.openlibrary.org/b/id/${withCover.cover_i}-L.jpg`;
+          cache.set(key, coverUrl);
+          return coverUrl;
+        }
+        cache.set(key, null);
+        return null;
+      } catch (e) {
+        cache.set(key, null);
+        return null;
+      } finally {
+        pending.delete(key);
+      }
+    })();
+
+    pending.set(key, p);
+    return p;
+  }
+
+  /* Attach a real cover image to any element with [data-cover-for] once resolved.
+     Element should already show the fallback (icon) look; we just overlay an <img>
+     on success, with a soft fade-in, and leave the fallback untouched on failure. */
+  function attachTo(el, book) {
+    if (!book || book.generated) return; // skip network calls for the infinite generated pool — fallback art only
+    resolve(book).then(url => {
+      if (!url) return;
+      if (!el.isConnected) return; // element may have been replaced by a re-render already
+      const img = document.createElement("img");
+      img.src = url;
+      img.alt = "";
+      img.loading = "lazy";
+      img.className = "real-cover-img";
+      img.onload = () => { img.classList.add("loaded"); el.classList.add("has-real-cover"); };
+      img.onerror = () => { img.remove(); };
+      el.appendChild(img);
+    });
+  }
+
+  return { resolve, attachTo };
+})();
+
+</script>
+<script>
+/* ================================================================
+   THE ATHENAEUM — APP LOGIC
+   ================================================================ */
+
+(function () {
+  "use strict";
+
+  /* ---------------- STATE ---------------- */
+  const state = {
+    quizAnswers: { books: [], authors: [], genres: [], mood: null, region: "any", length: null },
+    quizStep: 1,
+    allKnownBooks: new Map(), // id -> book, grows as we generate more
+    catalogLoaded: [],
+    catalogFilter: { genre: null, region: null },
+    catalogGenSeed: 1000,
+    resultsBooks: [],
+    resultsGenSeed: 5000,
+    currentBook: null,
+    isPremium: false,
+    userData: loadUserData(), // ratings, shelf statuses, comments
+    aiHistory: [],
+    aiGenSeed: 9000,
+  };
+
+  function loadUserData() {
+    try {
+      const raw = sessionStorage.getItem("athenaeum_user_data");
+      if (raw) return JSON.parse(raw);
+    } catch (e) {}
+    return { ratings: {}, shelf: {}, comments: {} }; // comments keyed by bookId -> array
+  }
+  function saveUserData() {
+    try { sessionStorage.setItem("athenaeum_user_data", JSON.stringify(state.userData)); } catch (e) {}
+  }
+  function loadPremium() {
+    try { return sessionStorage.getItem("athenaeum_premium") === "1"; } catch (e) { return false; }
+  }
+  state.isPremium = loadPremium();
+
+  /* register seed books into known map */
+  getAllSeedBooks().forEach(b => state.allKnownBooks.set(b.id, b));
+
+  function registerBooks(arr) { arr.forEach(b => state.allKnownBooks.set(b.id, b)); }
+
+  /* ---------------- TOAST ---------------- */
+  let toastTimer = null;
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+  }
+
+  /* ---------------- ROUTING ---------------- */
+  const views = Array.from(document.querySelectorAll("[data-view]"));
+  function navigate(viewName, opts) {
+    opts = opts || {};
+    views.forEach(v => v.hidden = (v.id !== "view-" + viewName));
+    document.querySelectorAll(".nav-link").forEach(l => l.classList.toggle("active", l.dataset.nav === viewName));
+    document.getElementById("navMobile").classList.remove("open");
+    if (viewName !== "detail") {
+      setScene(null); // fade back to ambient default outside detail pages
+    }
+    window.scrollTo({ top: 0, behavior: "instant" in window ? "instant" : "auto" });
+
+    if (viewName === "catalog" && state.catalogLoaded.length === 0) initCatalog();
+    if (viewName === "shelf") renderShelf();
+    if (viewName === "ai" && state.aiHistory.length === 0) initAIChat();
+  }
+  document.querySelectorAll("[data-nav]").forEach(el => {
+    el.addEventListener("click", () => navigate(el.dataset.nav));
+  });
+  document.getElementById("burgerBtn").addEventListener("click", () => {
+    document.getElementById("navMobile").classList.toggle("open");
+  });
+
+  /* ---------------- AMBIENT SCENE CONTROL ---------------- */
+  const sceneSvg = document.getElementById("sceneSvg");
+  const idleSvg = document.getElementById("idleSvg");
+  const idleLayer = document.getElementById("sceneIdleLayer");
+  const colorwash = document.getElementById("sceneColorwash");
+  idleSvg.innerHTML = buildIdleSceneSVG();
+
+  function setScene(book) {
+    if (!book) {
+      sceneSvg.classList.remove("is-active");
+      idleLayer.classList.remove("is-hidden");
+      colorwash.style.background = "transparent";
+      setTimeout(() => { if (!sceneSvg.classList.contains("is-active")) sceneSvg.innerHTML = ""; }, 1200);
+      return;
+    }
+    const markup = buildSceneSVG(book);
+    sceneSvg.innerHTML = markup;
+    idleLayer.classList.add("is-hidden");
+    colorwash.style.background = `radial-gradient(ellipse at 50% 40%, ${book.cover.accent}22, transparent 70%)`;
+    requestAnimationFrame(() => sceneSvg.classList.add("is-active"));
+  }
+
+  /* ---------------- BOOK CARD RENDERING ---------------- */
+  const ICONS = {
+    dragon:"🐉", leaf:"🍃", flower:"🌸", knife:"🔪", lantern:"🏮", fungus:"🍄", rocket:"🚀", sun:"☀️",
+    tent:"🎪", kite:"🪁", bottle:"🧴", tower:"🗼", flask:"⚗️", river:"🌊", star:"✨", marsh:"🌾",
+    statue:"🗿", ghost:"👻", moon:"🌙", compass:"🧭", book:"📖", ship:"⛵", mecha:"🤖", camera:"🎞️",
+    chain:"⛓️", sugar:"🍬", staff:"🪄", controller:"🎮", mist:"🌫️", pepper:"🌶️", snowflake:"❄️",
+    house:"🏠", letter:"✉️", skull:"💀", trident:"🔱", vine:"🌿", thread:"🧵"
+  };
+
+  function bookCardHTML(b) {
+    const icon = ICONS[b.cover.icon] || "📖";
+    const status = state.userData.shelf[b.id];
+    const rating = state.userData.ratings[b.id];
+    const badge = rating ? `${"★".repeat(rating)}` : (status ? statusLabel(status) : "");
+    return `
+    <button class="book-card" data-book-id="${b.id}" aria-label="View ${escapeHTML(b.title)}">
+      ${badge ? `<span class="book-card-rating-badge">${badge}</span>` : ""}
+      <div class="book-cover" data-cover-slot="${b.id}" style="background:linear-gradient(165deg, ${b.cover.bg}, #08060d)">
+        <span class="book-cover-icon">${icon}</span>
+      </div>
+      <div class="book-card-body">
+        <div class="book-card-title">${escapeHTML(b.title)}</div>
+        <div class="book-card-author">${escapeHTML(b.author)}</div>
+        <span class="book-card-tag">${escapeHTML(b.genres[0])}</span>
+        <div class="book-card-meta">★ ${b.rating.toFixed(1)} · ${escapeHTML(b.country)}</div>
+      </div>
+    </button>`;
+  }
+  function statusLabel(s) {
+    return { want: "Want to read", reading: "Reading", finished: "Finished", dnf: "DNF" }[s] || "";
+  }
+  function escapeHTML(str) {
+    return String(str).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  function renderCardsInto(container, books) {
+    container.innerHTML = books.map(bookCardHTML).join("");
+    books.forEach(b => {
+      const slot = container.querySelector(`[data-cover-slot="${b.id}"]`);
+      if (slot) CoverArt.attachTo(slot, b);
+    });
+  }
+  function wireCardClicks(container) {
+    container.addEventListener("click", (e) => {
+      const card = e.target.closest(".book-card");
+      if (!card) return;
+      openBook(card.dataset.bookId);
+    });
+  }
+
+  /* ---------------- HOME ---------------- */
+  function initHome() {
+    document.getElementById("statBooks").textContent = "12,000+";
+    document.getElementById("statCountries").textContent = "70+";
+    const rail = document.getElementById("homeRail");
+    const picks = shuffle(getAllSeedBooks().slice()).slice(0, 10);
+    renderCardsInto(rail, picks);
+    wireCardClicks(rail);
+  }
+  function shuffle(arr) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [arr[i], arr[j]] = [arr[j], arr[i]];
+    }
+    return arr;
+  }
+
+  /* ---------------- QUIZ ---------------- */
+  const quizForm = document.getElementById("quizForm");
+  const quizSteps = Array.from(quizForm.querySelectorAll(".quiz-step"));
+  const quizBack = document.getElementById("quizBack");
+  const quizNext = document.getElementById("quizNext");
+  const quizSubmit = document.getElementById("quizSubmit");
+  const quizProgressBar = document.getElementById("quizProgressBar");
+  const quizStepNum = document.getElementById("quizStepNum");
+
+  function renderGenreChips() {
+    const wrap = document.getElementById("genreChips");
+    wrap.innerHTML = GENRES.map(g => chipHTML(g, state.quizAnswers.genres.includes(g))).join("");
+    wrap.querySelectorAll(".chip").forEach(chip => chip.addEventListener("click", () => {
+      toggleInArray(state.quizAnswers.genres, chip.dataset.val);
+      chip.classList.toggle("selected");
+    }));
+  }
+  function renderMoodChips() {
+    const wrap = document.getElementById("moodChips");
+    wrap.innerHTML = MOODS.map(m => chipHTML(m, state.quizAnswers.mood === m, true)).join("");
+    wrap.querySelectorAll(".chip").forEach(chip => chip.addEventListener("click", () => {
+      state.quizAnswers.mood = state.quizAnswers.mood === chip.dataset.val ? null : chip.dataset.val;
+      wrap.querySelectorAll(".chip").forEach(c => c.classList.toggle("selected", c.dataset.val === state.quizAnswers.mood));
+    }));
+  }
+  function renderLengthChips() {
+    const wrap = document.getElementById("lengthChips");
+    wrap.innerHTML = LENGTHS.map(l => chipHTML(l, state.quizAnswers.length === l, true)).join("");
+    wrap.querySelectorAll(".chip").forEach(chip => chip.addEventListener("click", () => {
+      state.quizAnswers.length = state.quizAnswers.length === chip.dataset.val ? null : chip.dataset.val;
+      wrap.querySelectorAll(".chip").forEach(c => c.classList.toggle("selected", c.dataset.val === state.quizAnswers.length));
+    }));
+  }
+  function chipHTML(val, selected) {
+    return `<button type="button" class="chip${selected ? " selected" : ""}" data-val="${escapeHTML(val)}">${escapeHTML(val)}</button>`;
+  }
+  function toggleInArray(arr, val) {
+    const i = arr.indexOf(val);
+    if (i === -1) arr.push(val); else arr.splice(i, 1);
+  }
+
+  function populateRegionSelect() {
+    const sel = document.getElementById("regionSelect");
+    REGIONS.slice(1).forEach(r => {
+      const opt = document.createElement("option");
+      opt.value = r; opt.textContent = r;
+      sel.appendChild(opt);
+    });
+    sel.addEventListener("change", () => { state.quizAnswers.region = sel.value === "Any region" ? "any" : sel.value; });
+  }
+
+  function setupTagInput(inputId, arrKey) {
+    const input = document.getElementById(inputId);
+    const wrap = input.parentElement;
+    function render() {
+      wrap.querySelectorAll(".tag-pill").forEach(p => p.remove());
+      state.quizAnswers[arrKey].forEach((val, idx) => {
+        const pill = document.createElement("span");
+        pill.className = "tag-pill";
+        pill.innerHTML = `${escapeHTML(val)} <button type="button" aria-label="Remove">×</button>`;
+        pill.querySelector("button").addEventListener("click", () => {
+          state.quizAnswers[arrKey].splice(idx, 1);
+          render();
+        });
+        wrap.insertBefore(pill, input);
+      });
+    }
+    input.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && input.value.trim()) {
+        e.preventDefault();
+        state.quizAnswers[arrKey].push(input.value.trim());
+        input.value = "";
+        render();
+      }
+    });
+    render();
+  }
+
+  function showQuizStep(n) {
+    quizSteps.forEach(s => s.hidden = Number(s.dataset.step) !== n);
+    quizStepNum.textContent = n;
+    quizProgressBar.style.width = (n / 4 * 100) + "%";
+    quizBack.disabled = n === 1;
+    quizNext.hidden = n === 4;
+    quizSubmit.hidden = n !== 4;
+  }
+  quizNext.addEventListener("click", () => {
+    if (state.quizStep < 4) { state.quizStep++; showQuizStep(state.quizStep); }
+  });
+  quizBack.addEventListener("click", () => {
+    if (state.quizStep > 1) { state.quizStep--; showQuizStep(state.quizStep); }
+  });
+
+  quizForm.addEventListener("submit", (e) => {
+    e.preventDefault();
+    buildRecommendations();
+    navigate("results");
+  });
+
+  function initQuiz() {
+    state.quizStep = 1;
+    showQuizStep(1);
+    renderGenreChips();
+    renderMoodChips();
+    renderLengthChips();
+  }
+
+  /* ---------------- RECOMMENDATION ENGINE ---------------- */
+  function scoreBook(b, ans) {
+    let score = 0;
+    const genreSet = new Set(ans.genres.map(g => g.toLowerCase()));
+    b.genres.forEach(g => { if (genreSet.has(g.toLowerCase())) score += 3; });
+    ans.authors.forEach(a => { if (b.author.toLowerCase().includes(a.toLowerCase()) || a.toLowerCase().includes(b.author.toLowerCase())) score += 5; });
+    ans.books.forEach(title => {
+      if (b.title.toLowerCase() === title.toLowerCase()) score -= 99; // already read, don't recommend the same book
+    });
+    if (ans.mood && b.mood === ans.mood) score += 2;
+    if (ans.length && b.length === ans.length) score += 1;
+    if (ans.region && ans.region !== "any" && b.region === ans.region) score += 2;
+    score += b.rating / 5; // gentle quality nudge
+    score += Math.random() * 1.5; // keep it from feeling robotic / same order every time
+    return score;
+  }
+
+  function buildRecommendations() {
+    const ans = state.quizAnswers;
+    const pool = getAllSeedBooks().slice();
+    // mix in freshly generated books leaning toward the chosen genres so the pool is effectively endless
+    const generated = getMoreBooks(40, state.resultsGenSeed, ans.genres.length ? ans.genres : null);
+    state.resultsGenSeed += 40;
+    registerBooks(generated);
+    const combined = pool.concat(generated);
+    const scored = combined.map(b => ({ b, s: scoreBook(b, ans) })).sort((x, y) => y.s - x.s);
+    state.resultsBooks = scored.slice(0, 24).map(x => x.b);
+    renderResults();
+  }
+
+  function loadMoreRecommendations() {
+    const ans = state.quizAnswers;
+    const generated = getMoreBooks(16, state.resultsGenSeed, ans.genres.length ? ans.genres : null);
+    state.resultsGenSeed += 16;
+    registerBooks(generated);
+    const scored = generated.map(b => ({ b, s: scoreBook(b, ans) })).sort((x, y) => y.s - x.s);
+    state.resultsBooks = state.resultsBooks.concat(scored.map(x => x.b));
+    renderResults();
+    showToast("Pulled more books from the stacks");
+  }
+
+  function renderResults() {
+    const ans = state.quizAnswers;
+    const bits = [];
+    if (ans.genres.length) bits.push(ans.genres.slice(0, 3).join(", "));
+    if (ans.mood) bits.push(`a ${ans.mood.toLowerCase()} mood`);
+    if (ans.region && ans.region !== "any") bits.push(`stories from ${ans.region}`);
+    document.getElementById("resultsBlurb").textContent = bits.length
+      ? `Leaning into ${bits.join(" · ")}. Click any cover to step inside it.`
+      : "A broad first pull — take the rite again any time to narrow it further.";
+    const grid = document.getElementById("resultsGrid");
+    renderCardsInto(grid, state.resultsBooks);
+  }
+  wireCardClicks(document.getElementById("resultsGrid"));
+  document.getElementById("loadMoreBtn").addEventListener("click", loadMoreRecommendations);
+
+  /* ---------------- CATALOG ---------------- */
+  function initCatalog() {
+    state.catalogLoaded = shuffle(getAllSeedBooks().slice());
+    renderCatalogFilters();
+    renderCatalog();
+  }
+  function renderCatalogFilters() {
+    const wrap = document.getElementById("catalogFilters");
+    const chips = ["All genres", ...GENRES.slice(0, 10)];
+    wrap.innerHTML = chips.map(g => `<button type="button" class="filter-chip${(g==="All genres"&&!state.catalogFilter.genre)||state.catalogFilter.genre===g?" active":""}" data-genre="${escapeHTML(g)}">${escapeHTML(g)}</button>`).join("");
+    wrap.querySelectorAll(".filter-chip").forEach(chip => chip.addEventListener("click", () => {
+      state.catalogFilter.genre = chip.dataset.genre === "All genres" ? null : chip.dataset.genre;
+      wrap.querySelectorAll(".filter-chip").forEach(c => c.classList.toggle("active", c === chip));
+      renderCatalog();
+    }));
+  }
+  function renderCatalog() {
+    let books = state.catalogLoaded;
+    if (state.catalogFilter.genre) {
+      books = books.filter(b => b.genres.includes(state.catalogFilter.genre));
+    }
+    const grid = document.getElementById("catalogGrid");
+    renderCardsInto(grid, books);
+  }
+  wireCardClicks(document.getElementById("catalogGrid"));
+  document.getElementById("catalogMoreBtn").addEventListener("click", () => {
+    const more = getMoreBooks(18, state.catalogGenSeed, state.catalogFilter.genre ? [state.catalogFilter.genre] : null);
+    state.catalogGenSeed += 18;
+    registerBooks(more);
+    state.catalogLoaded = state.catalogLoaded.concat(more);
+    renderCatalog();
+    showToast("More books shelved");
+  });
+
+  /* ---------------- BOOK DETAIL ---------------- */
+  function openBook(id) {
+    const book = state.allKnownBooks.get(id);
+    if (!book) return;
+    state.currentBook = book;
+    renderDetail(book);
+    setScene(book);
+    navigate("detail");
+    // re-show scene since navigate(detail) doesn't clear it, but ensure active view is right
+    views.forEach(v => v.hidden = (v.id !== "view-detail"));
+  }
+  document.getElementById("detailBack").addEventListener("click", () => history.back ? navigate("results") : null);
+
+  function renderDetail(b) {
+    const icon = ICONS[b.cover.icon] || "📖";
+    const status = state.userData.shelf[b.id] || null;
+    const rating = state.userData.ratings[b.id] || 0;
+    const comments = state.userData.comments[b.id] || defaultComments(b);
+
+    const wrap = document.getElementById("detailContent");
+    wrap.innerHTML = `
+      <div>
+        <div class="detail-cover" data-cover-slot-detail="${b.id}" style="background:linear-gradient(165deg, ${b.cover.bg}, #08060d)">
+          <span class="detail-cover-icon">${icon}</span>
+        </div>
+      </div>
+      <div>
+        <h1 class="detail-title">${escapeHTML(b.title)}</h1>
+        <p class="detail-author">by ${escapeHTML(b.author)} · ${escapeHTML(b.country)}</p>
+        <div class="detail-tags">${b.genres.map(g => `<span class="detail-tag">${escapeHTML(g)}</span>`).join("")}</div>
+        <p class="detail-synopsis">${escapeHTML(b.synopsis)}</p>
+        <div class="detail-meta-row">
+          <span>★ <strong>${b.rating.toFixed(1)}</strong> avg</span>
+          <span>${b.year}</span>
+          <span>${escapeHTML(b.length)}</span>
+          <span>${escapeHTML(b.mood)}</span>
+        </div>
+
+        <div class="detail-tabs" id="detailTabs">
+          <button class="detail-tab active" data-tab="playlist">Playlist</button>
+          <button class="detail-tab" data-tab="fanart">Fan Art ${state.isPremium ? "" : '<span class="lock">🔒</span>'}</button>
+          <button class="detail-tab" data-tab="theories">Fan Theories ${state.isPremium ? "" : '<span class="lock">🔒</span>'}</button>
+          <button class="detail-tab" data-tab="rate">Rate &amp; Shelve</button>
+          <button class="detail-tab" data-tab="comments">Comments (${comments.length})</button>
+        </div>
+
+        <div class="detail-panel" data-panel="playlist">
+          ${playlistHTML(b)}
+        </div>
+
+        <div class="detail-panel" data-panel="fanart" hidden>
+          ${state.isPremium ? fanartHTML(b) : lockPanelHTML("fanart", "Fan art is reserved for Premium", "See how other readers around the world picture " + b.title + "'s characters.")}
+        </div>
+
+        <div class="detail-panel" data-panel="theories" hidden>
+          ${state.isPremium ? theoriesHTML(b) : lockPanelHTML("theories", "Fan theories are reserved for Premium", "Read (and post) deep-dive theories from other readers of " + b.title + ".")}
+        </div>
+
+        <div class="detail-panel" data-panel="rate" hidden>
+          ${ratingHTML(b, status, rating)}
+        </div>
+
+        <div class="detail-panel" data-panel="comments" hidden>
+          ${commentsHTML(comments)}
+        </div>
+      </div>
+    `;
+
+    // tab switching
+    const tabs = wrap.querySelectorAll(".detail-tab");
+    tabs.forEach(tab => tab.addEventListener("click", () => {
+      tabs.forEach(t => t.classList.toggle("active", t === tab));
+      wrap.querySelectorAll(".detail-panel").forEach(p => p.hidden = p.dataset.panel !== tab.dataset.tab);
+    }));
+
+    wireRatingPanel(wrap, b);
+    wireCommentForm(wrap, b);
+    if (state.isPremium) wireTheoryForm(wrap, b);
+
+    const detailCoverSlot = wrap.querySelector(`[data-cover-slot-detail="${b.id}"]`);
+    if (detailCoverSlot) CoverArt.attachTo(detailCoverSlot, b);
+  }
+
+  function playlistHTML(b) {
+    const hasImg = b.spotify && b.spotify.img;
+    const artStyle = hasImg ? `background-image:url('${b.spotify.img}')` : `background:linear-gradient(160deg, ${b.cover.bg}, #08060d)`;
+    return `
+      <div class="playlist-card">
+        <div class="playlist-art" style="${artStyle}">${hasImg ? "" : "🎵"}</div>
+        <div class="playlist-meta">
+          <div class="pl-label">Spotify Playlist</div>
+          <div class="pl-name">${escapeHTML(b.spotify.name)}</div>
+          <div class="pl-sub">Curated to match ${escapeHTML(b.title)}'s tone and key scenes</div>
+          <button type="button" class="spotify-btn" id="openSpotifyBtn">▶ Play on Spotify</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function lockPanelHTML(kind, title, body) {
+    return `
+      <div class="lock-panel">
+        <div class="lock-icon">🔒</div>
+        <h3>${escapeHTML(title)}</h3>
+        <p>${escapeHTML(body)}</p>
+        <button type="button" class="btn btn-gold" data-paywall="${kind}">Unlock with Premium — $6.99/mo</button>
+      </div>
+    `;
+  }
+
+  function fanartHTML(b) {
+    const tiles = [0,1,2,3,4,5].map(i => fanartTileSVG(b, i)).join("");
+    return `<div class="fanart-grid">${tiles}</div><p class="quiz-hint" style="margin-top:14px">Original reader-submitted illustrations inspired by the mood and world of ${escapeHTML(b.title)} — not depictions of specific copyrighted characters.</p>`;
+  }
+
+  const FANART_NAMES = ["inkbloom", "papermoon_art", "quietquill", "shelfshade", "novembranch", "lanternleaf", "duskscribe", "softstatic_art"];
+
+  function fanartTileSVG(b, seedOffset) {
+    const rnd = mulberry32((b.title.length + seedOffset) * 211 + 17);
+    const name = FANART_NAMES[Math.floor(rnd() * FANART_NAMES.length)];
+    const bg = b.cover.bg, accent = b.cover.accent;
+    const variant = seedOffset % 4;
+    let scene = "";
+    if (variant === 0) {
+      // silhouette figure against a glowing horizon
+      scene = `
+        <rect width="300" height="400" fill="${bg}"/>
+        <circle cx="${120+rnd()*60}" cy="170" r="90" fill="${accent}" opacity="0.35"/>
+        <ellipse cx="150" cy="400" rx="220" ry="60" fill="#000" opacity="0.4"/>
+        <path d="M150,400 C150,280 120,260 130,200 C135,175 165,175 170,200 C180,260 150,280 150,400 Z" fill="#0a0810" opacity="0.92"/>
+      `;
+    } else if (variant === 1) {
+      // layered mountains / world motif
+      scene = `
+        <rect width="300" height="400" fill="${bg}"/>
+        <polygon points="0,400 0,260 80,180 160,260 160,400" fill="#000" opacity="0.5"/>
+        <polygon points="100,400 100,220 200,140 300,240 300,400" fill="#000" opacity="0.35"/>
+        <circle cx="230" cy="110" r="34" fill="${accent}" opacity="0.6"/>
+      `;
+    } else if (variant === 2) {
+      // close composition: single emblematic object glow
+      scene = `
+        <rect width="300" height="400" fill="${bg}"/>
+        <circle cx="150" cy="200" r="120" fill="${accent}" opacity="0.18"/>
+        <circle cx="150" cy="200" r="60" fill="${accent}" opacity="0.3"/>
+        <text x="150" y="215" font-size="58" text-anchor="middle" opacity="0.95">${ICONS[b.cover.icon] || "✦"}</text>
+      `;
+    } else {
+      // scattered particles / atmosphere only
+      scene = `
+        <rect width="300" height="400" fill="${bg}"/>
+        ${Array.from({length:18}).map(() => `<circle cx="${rnd()*300}" cy="${rnd()*400}" r="${1+rnd()*3}" fill="${accent}" opacity="${0.2+rnd()*0.5}"/>`).join("")}
+        <ellipse cx="150" cy="320" rx="160" ry="50" fill="#000" opacity="0.3"/>
+      `;
+    }
+    const svg = `<svg viewBox="0 0 300 400" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">${scene}</svg>`;
+    const encoded = "data:image/svg+xml;base64," + btoa(svg);
+    return `
+      <div class="fanart-tile">
+        <img src="${encoded}" alt="Fan-made illustration inspired by ${escapeHTML(b.title)}" loading="lazy">
+        <div class="fanart-credit">by @${name}</div>
+      </div>
+    `;
+  }
+
+  function theoriesHTML(b) {
+    const theories = generateTheories(b);
+    const list = theories.map(t => `<div class="theory-card"><h4>${escapeHTML(t.title)}</h4><p>${escapeHTML(t.body)}</p></div>`).join("");
+    return `
+      <div id="theoriesList">${list}</div>
+      <form id="theoryForm" class="comment-form" style="margin-top:20px">
+        <textarea id="theoryInput" placeholder="Share your own theory about ${escapeHTML(b.title)}..."></textarea>
+        <button type="submit" class="btn btn-primary" style="align-self:flex-start">Post theory</button>
+      </form>
+    `;
+  }
+  function generateTheories(b) {
+    const rnd = mulberry32(b.id.length * 31 + b.title.length);
+    const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
+    const templates = [
+      { title: "The ending was foreshadowed in chapter one", body: `Re-read the opening pages of ${b.title} — the detail about ${pick(["the weather","a stranger's name","an object left on a table","a throwaway line of dialogue"])} lines up exactly with how it ends. I don't think that was an accident.` },
+      { title: `${b.author.split(" ")[0]} is hiding a sequel in plain sight`, body: `There's a side character introduced halfway through who barely speaks — but every detail about them matches a historical/mythological figure that never gets named directly. Feels deliberate.` },
+      { title: "The narrator might be unreliable", body: `A few timeline details don't quite add up if you track them closely. Either it's an editing slip, or we're meant to question how much of this story is being told straight.` },
+    ];
+    return [pick(templates), templates[(templates.indexOf(pick(templates))+1)%templates.length]];
+  }
+
+  function ratingHTML(b, status, rating) {
+    return `
+      <div class="rating-box">
+        <h3>Shelf this book</h3>
+        <div class="shelf-status-row" id="shelfStatusRow">
+          ${["want","reading","finished","dnf"].map(s => `<button type="button" class="shelf-status-btn${status===s?" active":""}" data-status="${s}">${statusLabel(s)}</button>`).join("")}
+        </div>
+        <h3>Your rating</h3>
+        <div class="star-row" id="starRow">
+          ${[1,2,3,4,5].map(n => `<button type="button" class="star-btn${n<=rating?" filled":""}" data-star="${n}">★</button>`).join("")}
+        </div>
+        <p class="rating-saved-msg" id="ratingSavedMsg">${rating ? "Saved to your shelf." : "Tap a star to rate."}</p>
+      </div>
+    `;
+  }
+  function wireRatingPanel(wrap, b) {
+    wrap.querySelectorAll("#shelfStatusRow .shelf-status-btn").forEach(btn => btn.addEventListener("click", () => {
+      const cur = state.userData.shelf[b.id];
+      const next = cur === btn.dataset.status ? null : btn.dataset.status;
+      if (next) state.userData.shelf[b.id] = next; else delete state.userData.shelf[b.id];
+      saveUserData();
+      wrap.querySelectorAll("#shelfStatusRow .shelf-status-btn").forEach(x => x.classList.toggle("active", x === btn && next));
+      showToast(next ? `Marked “${b.title}” as ${statusLabel(next)}` : "Removed from shelf");
+    }));
+    wrap.querySelectorAll("#starRow .star-btn").forEach(btn => btn.addEventListener("click", () => {
+      const n = Number(btn.dataset.star);
+      const cur = state.userData.ratings[b.id];
+      const next = cur === n ? 0 : n;
+      if (next) state.userData.ratings[b.id] = next; else delete state.userData.ratings[b.id];
+      saveUserData();
+      wrap.querySelectorAll("#starRow .star-btn").forEach(s => s.classList.toggle("filled", Number(s.dataset.star) <= next));
+      document.getElementById("ratingSavedMsg").textContent = next ? "Saved to your shelf." : "Tap a star to rate.";
+      showToast(next ? `Rated ${next} star${next>1?"s":""}` : "Rating cleared");
+    }));
+  }
+
+  function defaultComments(b) {
+    const rnd = mulberry32(b.title.length * 53 + 7);
+    const names = ["wandering_ink", "shelfish", "moth_to_books", "quietchapters", "novembergirl", "the_other_reader"];
+    const templates = [
+      `Finished this in two sittings — could not put it down once ${b.title.split(" ")[0] === "The" ? "it" : b.title} got going.`,
+      `The ending genuinely wrecked me. Did not expect to feel this much about a book in this genre.`,
+      `Slower start than I expected but it pays off completely by the last third.`,
+      `Recommended by a friend who never recommends anything and now I understand why she made an exception.`,
+    ];
+    const out = [];
+    const count = 2 + Math.floor(rnd() * 2);
+    for (let i = 0; i < count; i++) {
+      out.push({ name: names[Math.floor(rnd()*names.length)], text: templates[Math.floor(rnd()*templates.length)], time: `${1+Math.floor(rnd()*9)}d ago` });
+    }
+    return out;
+  }
+
+  function commentsHTML(comments) {
+    const list = comments.map(c => `
+      <div class="comment-item">
+        <div class="comment-head">
+          <div class="comment-avatar">${escapeHTML(c.name[0].toUpperCase())}</div>
+          <span class="comment-name">${escapeHTML(c.name)}</span>
+          <span class="comment-time">${escapeHTML(c.time)}</span>
+        </div>
+        <p class="comment-text">${escapeHTML(c.text)}</p>
+      </div>
+    `).join("");
+    return `
+      <form id="commentForm" class="comment-form">
+        <input type="text" id="commentName" placeholder="Your name (optional)" maxlength="30">
+        <textarea id="commentText" placeholder="What did you think of this book?" required></textarea>
+        <button type="submit" class="btn btn-primary" style="align-self:flex-start">Post comment</button>
+      </form>
+      <div id="commentsList">${list}</div>
+    `;
+  }
+  function wireCommentForm(wrap, b) {
+    const form = wrap.querySelector("#commentForm");
+    if (!form) return;
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = wrap.querySelector("#commentText").value.trim();
+      if (!text) return;
+      const name = wrap.querySelector("#commentName").value.trim() || "anonymous_reader";
+      if (!state.userData.comments[b.id]) state.userData.comments[b.id] = defaultComments(b);
+      state.userData.comments[b.id].unshift({ name, text, time: "just now" });
+      saveUserData();
+      renderDetail(b); // re-render to show new comment, return to comments tab
+      const tabs = wrap.parentElement ? null : null;
+      // re-activate comments tab after re-render
+      const newWrap = document.getElementById("detailContent");
+      const commentsTab = newWrap.querySelector('.detail-tab[data-tab="comments"]');
+      if (commentsTab) commentsTab.click();
+      showToast("Comment posted");
+    });
+  }
+  function wireTheoryForm(wrap, b) {
+    const form = wrap.querySelector("#theoryForm");
+    if (!form) return;
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const text = wrap.querySelector("#theoryInput").value.trim();
+      if (!text) return;
+      const list = wrap.querySelector("#theoriesList");
+      const card = document.createElement("div");
+      card.className = "theory-card";
+      card.innerHTML = `<h4>Your theory</h4><p>${escapeHTML(text)}</p>`;
+      list.prepend(card);
+      wrap.querySelector("#theoryInput").value = "";
+      showToast("Theory posted");
+    });
+  }
+
+  // Spotify button + paywall click delegation (event delegation since detail re-renders)
+  document.getElementById("detailContent").addEventListener("click", (e) => {
+    if (e.target.id === "openSpotifyBtn") {
+      showToast("Opening Spotify… (demo — would deep-link to the real playlist)");
+    }
+    const paywallBtn = e.target.closest("[data-paywall]");
+    if (paywallBtn) openPaywall(paywallBtn.dataset.paywall);
+  });
+
+  /* ---------------- MY SHELF ---------------- */
+  let shelfActiveTab = "want";
+  document.querySelectorAll(".shelf-tab").forEach(tab => tab.addEventListener("click", () => {
+    shelfActiveTab = tab.dataset.shelfTab;
+    document.querySelectorAll(".shelf-tab").forEach(t => t.classList.toggle("active", t === tab));
+    renderShelf();
+  }));
+  function renderShelf() {
+    const ids = Object.keys(state.userData.shelf).filter(id => state.userData.shelf[id] === shelfActiveTab);
+    const books = ids.map(id => state.allKnownBooks.get(id)).filter(Boolean);
+    const grid = document.getElementById("shelfGrid");
+    const empty = document.getElementById("shelfEmpty");
+    renderCardsInto(grid, books);
+    empty.hidden = books.length > 0;
+    grid.hidden = books.length === 0;
+  }
+  wireCardClicks(document.getElementById("shelfGrid"));
+
+  /* ---------------- AI ARCHIVIST ---------------- */
+  const aiLog = document.getElementById("aiLog");
+  const aiForm = document.getElementById("aiForm");
+  const aiInput = document.getElementById("aiInput");
+  const aiSuggestions = document.getElementById("aiSuggestions");
+
+  function initAIChat() {
+    aiLog.innerHTML = "";
+    addAIMessage("ai", "Tell me what you're craving — a vibe, a comparison (\"like X but Y\"), a setting, anything. I'll pull from every shelf in the Athenaeum.");
+    renderAISuggestions(["Something like Fourth Wing but with ships", "A cozy book with no violence", "Heartbreaking literary fiction from Asia", "A fast mystery I can finish this weekend"]);
+  }
+  function renderAISuggestions(list) {
+    aiSuggestions.innerHTML = list.map(s => `<button type="button" class="ai-chip">${escapeHTML(s)}</button>`).join("");
+    aiSuggestions.querySelectorAll(".ai-chip").forEach(chip => chip.addEventListener("click", () => {
+      aiInput.value = chip.textContent;
+      handleAISubmit();
+    }));
+  }
+  function addAIMessage(who, text, booksToShow) {
+    const msg = document.createElement("div");
+    msg.className = "ai-msg from-" + who;
+    msg.innerHTML = `<p style="margin:0">${escapeHTML(text)}</p>`;
+    if (booksToShow && booksToShow.length) {
+      const row = document.createElement("div");
+      row.className = "ai-msg-books";
+      row.innerHTML = booksToShow.map(bookCardHTML).join("");
+      msg.appendChild(row);
+      wireCardClicks(row);
+      booksToShow.forEach(b => {
+        const slot = row.querySelector(`[data-cover-slot="${b.id}"]`);
+        if (slot) CoverArt.attachTo(slot, b);
+      });
+    }
+    aiLog.appendChild(msg);
+    aiLog.scrollTop = aiLog.scrollHeight;
+    return msg;
+  }
+  function addTypingIndicator() {
+    const msg = document.createElement("div");
+    msg.className = "ai-msg from-ai ai-typing";
+    msg.innerHTML = `<span></span><span></span><span></span>`;
+    aiLog.appendChild(msg);
+    aiLog.scrollTop = aiLog.scrollHeight;
+    return msg;
+  }
+
+  function interpretQuery(query) {
+    const q = query.toLowerCase();
+    const matchedGenres = GENRES.filter(g => q.includes(g.toLowerCase()));
+    const matchedMoods = MOODS.filter(m => {
+      const key = m.toLowerCase().split(" ")[0].replace("&", "").trim();
+      return q.includes(key);
+    });
+    let regionHint = null;
+    REGIONS.forEach(r => { if (r !== "Any region" && q.includes(r.toLowerCase().split(" ")[0])) regionHint = r; });
+    if (q.includes("asia")) regionHint = regionHint || "East Asia";
+    if (q.includes("africa")) regionHint = regionHint || "Africa";
+    if (q.includes("europe")) regionHint = regionHint || "Continental Europe";
+
+    // find a "like X" comparison title against known books
+    let likeBook = null;
+    for (const b of state.allKnownBooks.values()) {
+      if (q.includes(b.title.toLowerCase())) { likeBook = b; break; }
+    }
+    return { matchedGenres, matchedMoods, regionHint, likeBook, raw: q };
+  }
+
+  function aiRecommend(query) {
+    const interp = interpretQuery(query);
+    const ans = {
+      books: interp.likeBook ? [interp.likeBook.title] : [],
+      authors: [],
+      genres: interp.matchedGenres.length ? interp.matchedGenres : (interp.likeBook ? interp.likeBook.genres : []),
+      mood: interp.matchedMoods[0] || (interp.likeBook ? interp.likeBook.mood : null),
+      region: interp.regionHint || "any",
+      length: /short|quick|weekend|fast/.test(interp.raw) ? "Short (under 300pg)" : null,
+    };
+    const generated = getMoreBooks(20, state.aiGenSeed, ans.genres.length ? ans.genres : null);
+    state.aiGenSeed += 20;
+    registerBooks(generated);
+    const pool = getAllSeedBooks().concat(generated);
+    const scored = pool.map(b => ({ b, s: scoreBook(b, ans) })).sort((x, y) => y.s - x.s);
+    return { picks: scored.slice(0, 4).map(x => x.b), interp, ans };
+  }
+
+  function aiReplyText(interp, ans, picks) {
+    const parts = [];
+    if (interp.likeBook) parts.push(`since you mentioned ${interp.likeBook.title}`);
+    if (ans.genres.length) parts.push(`leaning into ${ans.genres.slice(0,2).join(" and ")}`);
+    if (ans.mood) parts.push(`with a ${ans.mood.toLowerCase()} feel`);
+    if (ans.region !== "any") parts.push(`favoring writers from ${ans.region}`);
+    const context = parts.length ? ` — ${parts.join(", ")}` : "";
+    return `Here's where I'd start${context}. Tap any cover to step inside it, or tell me more to narrow it further.`;
+  }
+
+  function handleAISubmit() {
+    const query = aiInput.value.trim();
+    if (!query) return;
+    addAIMessage("user", query);
+    state.aiHistory.push(query);
+    aiInput.value = "";
+    const typing = addTypingIndicator();
+    setTimeout(() => {
+      typing.remove();
+      const { picks, interp, ans } = aiRecommend(query);
+      addAIMessage("ai", aiReplyText(interp, ans, picks), picks);
+      renderAISuggestions(["Something darker", "Something shorter", "More from this region", "Something with a happier ending"]);
+    }, 650 + Math.random() * 500);
+  }
+  aiForm.addEventListener("submit", (e) => { e.preventDefault(); handleAISubmit(); });
+
+  /* ---------------- PREMIUM ---------------- */
+  const paywallModal = document.getElementById("paywallModal");
+  const paywallTitle = document.getElementById("paywallTitle");
+  const paywallBody = document.getElementById("paywallBody");
+  function openPaywall(kind) {
+    const copy = {
+      fanart: ["Fan art is a Premium feature", "See how readers around the world picture the characters from your favorite books."],
+      theories: ["Fan theories are a Premium feature", "Read and post deep-dive theories with other readers."],
+    }[kind] || ["This is a Premium feature", "Unlock it with Athenaeum Premium."];
+    paywallTitle.textContent = copy[0];
+    paywallBody.textContent = copy[1];
+    paywallModal.hidden = false;
+  }
+  document.getElementById("paywallClose").addEventListener("click", () => paywallModal.hidden = true);
+  document.getElementById("paywallClose2").addEventListener("click", () => paywallModal.hidden = true);
+  paywallModal.addEventListener("click", (e) => { if (e.target === paywallModal) paywallModal.hidden = true; });
+
+  function subscribeToPremium() {
+    state.isPremium = true;
+    try { sessionStorage.setItem("athenaeum_premium", "1"); } catch (e) {}
+    paywallModal.hidden = true;
+    showToast("Welcome to Premium ✦ Fan art, theories, and weekly picks are unlocked.");
+    if (state.currentBook && !document.getElementById("view-detail").hidden) renderDetail(state.currentBook);
+  }
+  document.getElementById("paywallSubscribeBtn").addEventListener("click", subscribeToPremium);
+  document.getElementById("premiumSubscribeBtn").addEventListener("click", subscribeToPremium);
+
+  /* ---------------- INIT ---------------- */
+  populateRegionSelect();
+  setupTagInput("inputBooks", "books");
+  setupTagInput("inputAuthors", "authors");
+  initHome();
+  initQuiz();
+  navigate("home");
+
+})();
+
+</script>
+</body>
+</html>
